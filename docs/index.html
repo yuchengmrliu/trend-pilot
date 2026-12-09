@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>趨勢領航儀表板</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#6b6a66;--line:#e4e2dc;--long:#1f7a4d;--short:#b3362f;--flat:#8a877f;--accent:#2f5d9e;--warn:#b26b00}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#eceae4;--mute:#a09d95;--line:#33322f;--long:#4cc38a;--short:#f07a71;--flat:#8f8c84;--accent:#7aa7e6;--warn:#f0b35a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px;color:var(--mute);font-weight:600}
+.sub{color:var(--mute);font-size:13px;margin:4px 0 20px}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}.kpi{margin:0}.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.kpi .l{color:var(--mute);font-size:13px}.kpi .h{color:var(--mute);font-size:12px}
+.pos{color:var(--long)}.neg{color:var(--short)}.chips{display:flex;flex-wrap:wrap;gap:8px}.coin{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:84px}.coin b{font-size:13px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid currentColor}.chip.long{color:var(--long)}.chip.short{color:var(--short)}.chip.flat{color:var(--flat)}.chip.miss{color:var(--warn);border-style:dashed}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:600}.scroll{overflow-x:auto}
+svg{width:100%;height:auto}.line{fill:none;stroke:var(--accent);stroke-width:2.2}.zero{stroke:var(--line);stroke-dasharray:4 4}.lbl{fill:var(--accent);font-size:12px;font-weight:700}.axis{fill:var(--mute);font-size:11px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 10%,var(--card))}.note{color:var(--mute);font-size:12.5px}
+</style></head><body><main>
+<h1>趨勢領航 v1 實盤追蹤</h1>
+<p class="sub">更新時間：2026-12-09 18:19（每天台灣約 08:10、20:10 自動更新）・資料：BingX 永續 4H・從 2026-12-08 開始追蹤</p>
+
+
+<section class="card"><h2>今日方向（台灣 20:00 收盤時檢查進場）</h2><div class="chips"><div class="coin"><b>BTC</b><span class="chip short">只做空</span></div><div class="coin"><b>ETH</b><span class="chip flat">觀望</span></div><div class="coin"><b>SOL</b><span class="chip flat">觀望</span></div><div class="coin"><b>XRP</b><span class="chip flat">觀望</span></div><div class="coin"><b>BNB</b><span class="chip flat">觀望</span></div></div></section>
+<div class="grid">
+<div class="card kpi"><div class="l">累計 R</div><div class="v pos">+0.00R</div><div class="h">每筆風險 0.5% 時 ≈ 帳戶 +0.0%</div></div>
+<div class="card kpi"><div class="l">平均每筆</div><div class="v">—</div><div class="h">回測 +0.15R</div></div>
+<div class="card kpi"><div class="l">勝率</div><div class="v">—</div><div class="h">回測約 38%</div></div>
+<div class="card kpi"><div class="l">已結束 / 持倉中</div><div class="v">0 / 3</div><div class="h">滿 50 筆才判斷好壞</div></div>
+</div>
+<section class="card"><h2>樣本進度：0 / 50 筆</h2><div class="bar"><i style="width:0%"></i></div><p class="note">勝率約 38% 的策略，連虧 5～6 筆很正常；50 筆前不要因為短期表現改規則。</p></section>
+<section class="card"><h2>累計 R</h2><div class="empty">累積到 2 筆已結束的交易後，這裡會畫出累計 R 曲線。</div></section>
+<section class="card"><h2>持倉中</h2><div class="scroll"><table><tr><th>幣種</th><th>方向</th><th>進場時間</th><th>進場價</th><th>初始停損</th><th>目前停損</th></tr><tr><td>ETH</td><td class="neg">空</td><td>2026-12-08 20:00</td><td>1457.93</td><td>1597.113</td><td>1539.6168</td></tr><tr><td>SOL</td><td class="neg">空</td><td>2026-12-08 20:00</td><td>60.317</td><td>66.23254</td><td>64.26711</td></tr><tr><td>BNB</td><td class="neg">空</td><td>2026-12-08 20:00</td><td>449.93</td><td>488.26814</td><td>472.76583</td></tr></table></div></section>
+<section class="card"><h2>交易紀錄</h2><div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr><tr><td>2026-12-08 20:00</td><td>BNB</td><td class="neg">空</td><td>449.93</td><td>488.26814</td><td>持倉中</td><td></td><td></td><td class=""></td><td></td></tr><tr><td>2026-12-08 20:00</td><td>SOL</td><td class="neg">空</td><td>60.317</td><td>66.23254</td><td>持倉中</td><td></td><td></td><td class=""></td><td></td></tr><tr><td>2026-12-08 20:00</td><td>ETH</td><td class="neg">空</td><td>1457.93</td><td>1597.113</td><td>持倉中</td><td></td><td></td><td class=""></td><td></td></tr></table></div></section>
+<section class="card"><h2>最近 14 天方向</h2><div class="scroll"><table><tr><th>日期</th><th>BTC</th><th>ETH</th><th>SOL</th><th>XRP</th><th>BNB</th></tr><tr><td>2026-12-09</td><td><span class="chip short">只做空</span></td><td><span class="chip flat">觀望</span></td><td><span class="chip flat">觀望</span></td><td><span class="chip flat">觀望</span></td><td><span class="chip flat">觀望</span></td></tr><tr><td>2026-12-08</td><td><span class="chip flat">觀望</span></td><td><span class="chip short">只做空</span></td><td><span class="chip short">只做空</span></td><td><span class="chip flat">觀望</span></td><td><span class="chip short">只做空</span></td></tr></table></div><p class="note">「沒記到」代表那天自動更新沒有跑到；交易會在下次執行時自動補上，只有方向會缺。</p></section>
+<section class="card"><h2>v1 vs v2 候選版（並行觀察，都從 2026-12-08 起算）</h2>
+<div class="scroll"><table><tr><th></th><th>進場</th><th>初始停損</th><th>已結束</th><th>累計 R</th><th>平均每筆</th><th>勝率</th><th>持倉中</th><th>回測平均</th></tr>
+<tr><td><b>v1</b></td><td>台灣 20:00</td><td>3×ATR</td><td>0</td><td class="pos">+0.00R</td><td>—</td><td>—</td><td>3</td><td>+0.10～0.16R</td></tr>
+<tr><td><b>v2</b></td><td>台灣 08:00</td><td>1.5×ATR</td><td>0</td><td class="pos">+0.00R</td><td>—</td><td>—</td><td>4</td><td>+0.19～0.23R</td></tr></table></div>
+<p class="note">v2 停損只有 v1 的一半寬，所以同樣 1R 的部位是 v1 的兩倍大。比較時看累計 R 和回撤，不要只看勝率；v2 勝率約 31%，回測裡出現過連虧 20 筆以上。</p>
+<div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr><tr><td>2026-12-09 08:00</td><td>BTC</td><td class="neg">空</td><td>47305.1</td><td>49669.483</td><td>49669.483</td><td>持倉中</td><td></td><td class=""></td></tr><tr><td>2026-12-08 08:00</td><td>BNB</td><td class="neg">空</td><td>450.06</td><td>471.63514</td><td>471.63514</td><td>持倉中</td><td></td><td class=""></td></tr><tr><td>2026-12-08 08:00</td><td>SOL</td><td class="neg">空</td><td>59.115</td><td>62.38394</td><td>62.38394</td><td>持倉中</td><td></td><td class=""></td></tr><tr><td>2026-12-08 08:00</td><td>ETH</td><td class="neg">空</td><td>1442.31</td><td>1519.286</td><td>1519.286</td><td>持倉中</td><td></td><td class=""></td></tr></table></div>
+</section>
+<section class="card"><h2>v2 研究進度</h2><p>用 5～15 分線挑進場點沒有比較好；真正有差的是「台灣 08:00 日線一收盤就進場＋初始停損縮到 1.5×ATR」。回測（BingX 4H，2023～2026）平均 +0.23R/筆、每年 +89R，前後兩段一樣穩，手續費加倍仍優於 v1。已從 2026-12-08 起跟 v1 並行記錄，各滿約 50 筆再決定要不要換。每筆風險建議 0.25～0.5%。</p><p class="note">更新：2026-12-08</p></section>
+<p class="note">研究與紀錄用途，不是投資建議。資料夾：D:\Projects\趨勢指標</p>
+</main></body></html>

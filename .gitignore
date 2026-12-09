@@ -1,0 +1,20 @@
+# 只上傳每日紀錄需要的檔案，其餘（研究、對話紀錄、CLAUDE.md）留在本機
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/docs/
+!/scripts/
+/scripts/*
+!/scripts/lib.mjs
+!/scripts/daily_record.mjs
+!/scripts/dashboard.mjs
+!/data/
+/data/*
+!/data/trades.csv
+!/data/trades_v2.csv
+!/data/directions.csv
+!/data/latest.json
+!/research/
+/research/*
+!/research/v2_summary.json

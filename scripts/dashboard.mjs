@@ -1,0 +1,103 @@
+// 產生本機儀表板：儀表板.html（雙擊用瀏覽器打開即可看）
+// 讀 data/trades.csv、data/directions.csv、data/latest.json，以及 research/v2_summary.json（有的話）
+// 每日紀錄跑完後由 run_daily.cmd 自動呼叫；也可以手動：node scripts/dashboard.mjs
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB'];
+const BACKTEST = { avg: 0.15, win: 0.38 };
+
+function readCsv(file) {
+  if (!existsSync(file)) return [];
+  const lines = readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+  const parse = (line) => { const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) { const ch = line[i];
+      if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; }
+    out.push(cur); return out; };
+  const head = parse(lines[0]);
+  return lines.slice(1).map((l) => Object.fromEntries(parse(l).map((v, i) => [head[i], v])));
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const trades = readCsv(join(ROOT, 'data', 'trades.csv'));
+const tradesV2 = readCsv(join(ROOT, 'data', 'trades_v2.csv'));
+function summary(T) { const c = T.filter((t) => t['R(扣手續費)'] !== '').map((t) => +t['R(扣手續費)']); const s = c.reduce((a, b) => a + b, 0);
+  return { n: c.length, total: s, avg: c.length ? s / c.length : null, win: c.length ? c.filter((x) => x > 0).length / c.length : null, open: T.filter((t) => t['狀態'] === '持倉中').length }; }
+const S1 = summary(trades), S2 = summary(tradesV2);
+const dirs = readCsv(join(ROOT, 'data', 'directions.csv'));
+const latest = existsSync(join(ROOT, 'data', 'latest.json')) ? JSON.parse(readFileSync(join(ROOT, 'data', 'latest.json'), 'utf8')) : null;
+const v2 = existsSync(join(ROOT, 'research', 'v2_summary.json')) ? JSON.parse(readFileSync(join(ROOT, 'research', 'v2_summary.json'), 'utf8')) : null;
+
+const closed = trades.filter((t) => t['R(扣手續費)'] !== '');
+const rs = closed.map((t) => +t['R(扣手續費)']);
+const total = rs.reduce((a, b) => a + b, 0);
+const avg = rs.length ? total / rs.length : null;
+const win = rs.length ? rs.filter((x) => x > 0).length / rs.length : null;
+const open = trades.filter((t) => t['狀態'] === '持倉中');
+const today = latest?.directions || (dirs.length ? Object.fromEntries(COINS.map((c) => [c, dirs[dirs.length - 1][c]])) : {});
+
+// 累計 R 曲線（依出場時間）
+const curve = [...closed].sort((a, b) => a['出場時間'].localeCompare(b['出場時間'])).reduce((acc, t) => { const last = acc.length ? acc[acc.length - 1].y : 0; acc.push({ x: t['出場時間'], y: +(last + +t['R(扣手續費)']).toFixed(2) }); return acc; }, []);
+function curveSvg(pts) {
+  if (pts.length < 2) return `<div class="empty">累積到 2 筆已結束的交易後，這裡會畫出累計 R 曲線。</div>`;
+  const W = 640, H = 180, P = 28; const ys = [0, ...pts.map((p) => p.y)]; const lo = Math.min(...ys), hi = Math.max(...ys); const span = hi - lo || 1;
+  const X = (i) => P + (i / (pts.length - 1)) * (W - 2 * P); const Y = (v) => H - P - ((v - lo) / span) * (H - 2 * P);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="累計 R 曲線"><line x1="${P}" x2="${W - P}" y1="${Y(0)}" y2="${Y(0)}" class="zero"/><path d="${d}" class="line"/><text x="${W - P}" y="${Y(pts[pts.length - 1].y) - 6}" text-anchor="end" class="lbl">${pts[pts.length - 1].y}R</text><text x="${P}" y="${H - 6}" class="axis">${esc(pts[0].x.slice(0, 10))}</text><text x="${W - P}" y="${H - 6}" text-anchor="end" class="axis">${esc(pts[pts.length - 1].x.slice(0, 10))}</text></svg>`;
+}
+
+// 方向表：最近 14 天，沒記到的日子標出來
+const dmap = new Map(dirs.map((r) => [r['日期'], r]));
+const days = []; for (let k = 13; k >= 0; k--) { const d = new Date(Date.now() + 8 * 3600e3 - k * 86400e3).toISOString().slice(0, 10); if (d >= '2026-12-08') days.push(d); }
+const chip = (v) => `<span class="chip ${v === '只做多' ? 'long' : v === '只做空' ? 'short' : v ? 'flat' : 'miss'}">${esc(v || '沒記到')}</span>`;
+const fmtR = (x) => (x == null ? '—' : (x >= 0 ? '+' : '') + x.toFixed(2) + 'R');
+const progress = Math.min(1, closed.length / 50);
+const alarm = total <= -15;
+
+const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>趨勢領航儀表板</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#6b6a66;--line:#e4e2dc;--long:#1f7a4d;--short:#b3362f;--flat:#8a877f;--accent:#2f5d9e;--warn:#b26b00}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#eceae4;--mute:#a09d95;--line:#33322f;--long:#4cc38a;--short:#f07a71;--flat:#8f8c84;--accent:#7aa7e6;--warn:#f0b35a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px;color:var(--mute);font-weight:600}
+.sub{color:var(--mute);font-size:13px;margin:4px 0 20px}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}.kpi{margin:0}.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.kpi .l{color:var(--mute);font-size:13px}.kpi .h{color:var(--mute);font-size:12px}
+.pos{color:var(--long)}.neg{color:var(--short)}.chips{display:flex;flex-wrap:wrap;gap:8px}.coin{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:84px}.coin b{font-size:13px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid currentColor}.chip.long{color:var(--long)}.chip.short{color:var(--short)}.chip.flat{color:var(--flat)}.chip.miss{color:var(--warn);border-style:dashed}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:600}.scroll{overflow-x:auto}
+svg{width:100%;height:auto}.line{fill:none;stroke:var(--accent);stroke-width:2.2}.zero{stroke:var(--line);stroke-dasharray:4 4}.lbl{fill:var(--accent);font-size:12px;font-weight:700}.axis{fill:var(--mute);font-size:11px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 10%,var(--card))}.note{color:var(--mute);font-size:12.5px}
+</style></head><body><main>
+<h1>趨勢領航 v1 實盤追蹤</h1>
+<p class="sub">更新時間：${esc(latest?.runAt || '—')}（每天台灣約 08:10、20:10 自動更新）・資料：BingX 永續 4H・從 2026-12-08 開始追蹤</p>
+${alarm ? `<div class="card alarm"><b>累計已虧到 ${total.toFixed(1)}R，達到 −15R 停下檢查門檻：先暫停照策略下單，等月度檢討。</b></div>` : ''}
+${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${esc(latest.errors.join('；'))}</div>` : ''}
+<section class="card"><h2>今日方向（台灣 20:00 收盤時檢查進場）</h2><div class="chips">${COINS.map((c) => `<div class="coin"><b>${c}</b>${chip(today[c])}</div>`).join('')}</div></section>
+<div class="grid">
+<div class="card kpi"><div class="l">累計 R</div><div class="v ${total >= 0 ? 'pos' : 'neg'}">${fmtR(total)}</div><div class="h">每筆風險 0.5% 時 ≈ 帳戶 ${total >= 0 ? '+' : ''}${(total * 0.5).toFixed(1)}%</div></div>
+<div class="card kpi"><div class="l">平均每筆</div><div class="v">${fmtR(avg)}</div><div class="h">回測 +${BACKTEST.avg}R</div></div>
+<div class="card kpi"><div class="l">勝率</div><div class="v">${win == null ? '—' : Math.round(win * 100) + '%'}</div><div class="h">回測約 ${Math.round(BACKTEST.win * 100)}%</div></div>
+<div class="card kpi"><div class="l">已結束 / 持倉中</div><div class="v">${closed.length} / ${open.length}</div><div class="h">滿 50 筆才判斷好壞</div></div>
+</div>
+<section class="card"><h2>樣本進度：${closed.length} / 50 筆</h2><div class="bar"><i style="width:${(progress * 100).toFixed(0)}%"></i></div><p class="note">勝率約 38% 的策略，連虧 5～6 筆很正常；50 筆前不要因為短期表現改規則。</p></section>
+<section class="card"><h2>累計 R</h2>${curveSvg(curve)}</section>
+<section class="card"><h2>持倉中</h2>${open.length ? `<div class="scroll"><table><tr><th>幣種</th><th>方向</th><th>進場時間</th><th>進場價</th><th>初始停損</th><th>目前停損</th></tr>${open.map((t) => `<tr><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場時間'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td></tr>`).join('')}</table></div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
+<section class="card"><h2>交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣手續費)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
+<section class="card"><h2>最近 14 天方向</h2><div class="scroll"><table><tr><th>日期</th>${COINS.map((c) => `<th>${c}</th>`).join('')}</tr>${[...days].reverse().map((d) => { const r = dmap.get(d); return `<tr><td>${d}</td>${COINS.map((c) => `<td>${chip(r?.[c])}</td>`).join('')}</tr>`; }).join('')}</table></div><p class="note">「沒記到」代表那天自動更新沒有跑到；交易會在下次執行時自動補上，只有方向會缺。</p></section>
+<section class="card"><h2>v1 vs v2 候選版（並行觀察，都從 2026-12-08 起算）</h2>
+<div class="scroll"><table><tr><th></th><th>進場</th><th>初始停損</th><th>已結束</th><th>累計 R</th><th>平均每筆</th><th>勝率</th><th>持倉中</th><th>回測平均</th></tr>
+<tr><td><b>v1</b></td><td>台灣 20:00</td><td>3×ATR</td><td>${S1.n}</td><td class="${S1.total >= 0 ? 'pos' : 'neg'}">${fmtR(S1.total)}</td><td>${fmtR(S1.avg)}</td><td>${S1.win == null ? '—' : Math.round(S1.win * 100) + '%'}</td><td>${S1.open}</td><td>+0.10～0.16R</td></tr>
+<tr><td><b>v2</b></td><td>台灣 08:00</td><td>1.5×ATR</td><td>${S2.n}</td><td class="${S2.total >= 0 ? 'pos' : 'neg'}">${fmtR(S2.total)}</td><td>${fmtR(S2.avg)}</td><td>${S2.win == null ? '—' : Math.round(S2.win * 100) + '%'}</td><td>${S2.open}</td><td>+0.19～0.23R</td></tr></table></div>
+<p class="note">v2 停損只有 v1 的一半寬，所以同樣 1R 的部位是 v1 的兩倍大。比較時看累計 R 和回撤，不要只看勝率；v2 勝率約 31%，回測裡出現過連虧 20 筆以上。</p>
+${tradesV2.length ? `<div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...tradesV2].reverse().map((t) => { const r = t['R(扣手續費)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : ''}
+</section>
+${v2 ? `<section class="card"><h2>v2 研究進度</h2><p>${esc(v2.結論)}</p><p class="note">更新：${esc(v2.日期)}</p></section>` : ''}
+<p class="note">研究與紀錄用途，不是投資建議。資料夾：D:\\Projects\\趨勢指標</p>
+</main></body></html>`;
+writeFileSync(join(ROOT, '儀表板.html'), html, 'utf8');
+console.log('儀表板已更新：儀表板.html');

@@ -1,0 +1,167 @@
+// 趨勢領航 v1 共用函式：抓 BingX K 線、算日線偏見 / EMA50、模擬移動停損交易
+// 只用 Node.js 內建功能（Node 18+ 有 fetch），不需要安裝任何套件。
+
+export const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB'];
+export const RULES = {
+  interval: '4h',       // 主時框
+  entryHourUTC: 8,      // 檢查「UTC 08:00 開盤」那根 4H K 棒，收盤（UTC 12:00 = 台灣 20:00）進場
+  emaLen: 50,           // 日線 EMA 長度
+  atrLen: 14,           // ATR 長度（RMA，跟 TradingView ta.atr 相同）
+  trailK: 3,            // 初始停損與移動停損都是 3×ATR
+  feePctRoundTrip: 0.1, // 來回手續費 %（吃單 0.05% × 2）
+};
+
+const BASE = 'https://open-api.bingx.com';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 回傳 [[openTimeSec, open, high, low, close], ...]，由舊到新
+export async function fetchKlines(coin, interval = RULES.interval, bars = 1500) {
+  const symbol = `${coin}-USDT`;
+  const out = new Map();
+  let endTime = Date.now();
+  for (let page = 0; page < 10 && out.size < bars; page++) {
+    const url = `${BASE}/openApi/swap/v3/quote/klines?symbol=${symbol}&interval=${interval}&limit=1000&endTime=${endTime}&timestamp=${Date.now()}`;
+    // BingX 偶爾回「請稍後重試」（限流，code 100410）或暫時性 HTTP 錯誤 → 等一下重試，最多 5 次
+    let j = null;
+    for (let k = 0; k < 5; k++) {
+      const res = await fetch(url).catch(() => null);
+      if (res && res.ok) { j = await res.json(); if (j.code === 0 || j.code === '0') break; if (+j.code !== 100410) break; }
+      await sleep(3000 * (k + 1));
+    }
+    if (!j) throw new Error(`BingX 連線失敗 (${symbol})`);
+    if (j.code !== 0 && j.code !== '0') throw new Error(`BingX 錯誤 ${j.code}: ${j.msg} (${symbol})`);
+    const rows = (j.data || []).map(parseRow).filter(Boolean);
+    if (!rows.length) break;
+    for (const r of rows) out.set(r[0], r);
+    const oldest = Math.min(...rows.map((r) => r[0]));
+    endTime = oldest * 1000 - 1;
+    await sleep(250);
+  }
+  return [...out.values()].sort((a, b) => a[0] - b[0]);
+}
+
+// BingX 有物件格式 {time, open, high, low, close} 與陣列格式 [time, open, high, low, close, ...] 兩種，都支援
+function parseRow(x) {
+  if (Array.isArray(x)) return [Math.floor(+x[0] / 1000), +x[1], +x[2], +x[3], +x[4]];
+  if (x && x.time != null) return [Math.floor(+x.time / 1000), +x.open, +x.high, +x.low, +x.close];
+  return null;
+}
+
+// 只保留已收盤的 K 棒
+export function closedOnly(B, intervalSec = 4 * 3600, nowSec = Date.now() / 1000) {
+  return B.filter((b) => b[0] + intervalSec <= nowSec);
+}
+
+export function atrRMA(B, len = RULES.atrLen) {
+  const out = []; let a = null;
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i], p = B[i - 1];
+    const tr = p ? Math.max(b[2] - b[3], Math.abs(b[2] - p[4]), Math.abs(b[3] - p[4])) : b[2] - b[3];
+    a = a == null ? tr : (a * (len - 1) + tr) / len; out.push(a);
+  }
+  return out;
+}
+
+// 由 4H K 棒組出日 K（UTC 00:00 換日），並算每一天可用的方向（只用前一天已收完的資料）
+export function dailyDirections(B) {
+  const days = []; const pos = new Map();
+  for (const b of B) {
+    const d = Math.floor(b[0] / 86400);
+    if (!pos.has(d)) { pos.set(d, days.length); days.push({ d, o: b[1], h: b[2], l: b[3], c: b[4] }); }
+    else { const x = days[pos.get(d)]; x.h = Math.max(x.h, b[2]); x.l = Math.min(x.l, b[3]); x.c = b[4]; }
+  }
+  const k = 2 / (RULES.emaLen + 1); let e = null;
+  const ema = days.map((x) => (e = e == null ? x.c : x.c * k + e * (1 - k)));
+  const info = days.map((x, i) => {
+    if (i < RULES.emaLen + 1) return { day: x.d, dir: 0, bias: 0, regime: 0, warm: false };
+    const p = days[i - 1], pp = days[i - 2];
+    const bias = p.c > pp.h ? 1 : p.c < pp.l ? -1 : (p.h > pp.h && p.c <= pp.h) ? -1 : (p.l < pp.l && p.c >= pp.l) ? 1 : (p.c > p.o ? 1 : -1);
+    const regime = Math.sign(p.c - ema[i - 1]);
+    return { day: x.d, bias, regime, dir: bias === regime ? bias : 0, warm: true };
+  });
+  return { days, pos, info };
+}
+
+// 模擬 v1 交易。startSec 之前的交易不回傳（但仍會計算，用來決定之後是否空手）
+export function simulate(B, startSec = 0) {
+  const n = B.length; const atr = atrRMA(B); const { pos, info } = dailyDirections(B);
+  const trades = []; let busyUntil = -1;
+  for (let i = 1; i < n; i++) {
+    if (new Date(B[i][0] * 1000).getUTCHours() !== RULES.entryHourUTC || i <= busyUntil) continue;
+    const dinfo = info[pos.get(Math.floor(B[i][0] / 86400))];
+    if (!dinfo || !dinfo.warm || !dinfo.dir) continue;
+    const d = dinfo.dir; const ent = B[i][4]; const risk = RULES.trailK * atr[i];
+    let stop = ent - d * risk, best = ent, ex = null;
+    for (let j = i + 1; j < n; j++) {
+      const h = B[j][2], l = B[j][3], c = B[j][4];
+      if (d > 0 ? l <= stop : h >= stop) { ex = { j, px: stop }; break; }
+      best = d > 0 ? Math.max(best, c) : Math.min(best, c);
+      const ns = best - d * RULES.trailK * atr[j];
+      stop = d > 0 ? Math.max(stop, ns) : Math.min(stop, ns);
+    }
+    busyUntil = ex ? ex.j : n;
+    if (B[i][0] < startSec) continue;
+    const fee = RULES.feePctRoundTrip / (risk / ent * 100);
+    trades.push({
+      entryTime: B[i][0] + 4 * 3600, dir: d, entry: ent, initStop: ent - d * risk, stop,
+      status: ex ? '已出場' : '持倉中', exitTime: ex ? B[ex.j][0] + 4 * 3600 : null, exitPrice: ex ? ex.px : null,
+      r: ex ? (ex.px - ent) * d / risk - fee : null,
+    });
+  }
+  const last = info[info.length - 1];
+  return { trades, today: last ? last.dir : 0, todayDetail: last };
+}
+
+// ── v2（候選版，2026-12-08 起與 v1 並行觀察）──────────────────────────────────
+// 跟 v1 只差兩處：日線一收盤（UTC 00:00 = 台灣 08:00）就進場；初始停損 1.5×ATR（移動停損一樣 3×ATR）。
+// 方向跟 v1 同一套規則：某一天 D 的方向只用 D-1、D-2 的日 K 與 D-1 的日線 EMA50。
+export const RULES_V2 = { stopK: 1.5, trailK: 3, entryCloseHourUTC: 0 };
+
+export function dayDirectionFn(B) {
+  const days = []; const pos = new Map();
+  for (const b of B) {
+    const d = Math.floor(b[0] / 86400);
+    if (!pos.has(d)) { pos.set(d, days.length); days.push({ d, o: b[1], h: b[2], l: b[3], c: b[4], bars: 1 }); }
+    else { const x = days[pos.get(d)]; x.h = Math.max(x.h, b[2]); x.l = Math.min(x.l, b[3]); x.c = b[4]; x.bars++; }
+  }
+  const k = 2 / (RULES.emaLen + 1); let e = null;
+  const ema = days.map((x) => (e = e == null ? x.c : x.c * k + e * (1 - k)));
+  return (D) => {
+    const i = pos.get(D - 1); if (i == null || i < RULES.emaLen + 1) return 0;
+    const p = days[i], pp = days[i - 1]; if (p.bars < 6) return 0; // 前一天還沒收完
+    const bias = p.c > pp.h ? 1 : p.c < pp.l ? -1 : (p.h > pp.h && p.c <= pp.h) ? -1 : (p.l < pp.l && p.c >= pp.l) ? 1 : (p.c > p.o ? 1 : -1);
+    const regime = Math.sign(p.c - ema[i]); return bias === regime ? bias : 0;
+  };
+}
+
+export function simulateV2(B, startSec = 0, R = RULES_V2) {
+  const H4 = 4 * 3600; const n = B.length; const atr = atrRMA(B); const dirFor = dayDirectionFn(B);
+  const trades = []; let busyUntil = -1;
+  for (let i = 1; i < n; i++) {
+    const closeT = B[i][0] + H4;
+    if (new Date(closeT * 1000).getUTCHours() !== R.entryCloseHourUTC || i <= busyUntil) continue;
+    const d = dirFor(Math.floor(closeT / 86400)); if (!d) continue;
+    const ent = B[i][4]; const risk = R.stopK * atr[i];
+    let stop = ent - d * risk, best = ent, ex = null;
+    for (let j = i + 1; j < n; j++) {
+      const [, o, h, l, c] = B[j];
+      if (d > 0 ? l <= stop : h >= stop) { ex = { j, px: d > 0 ? Math.min(o, stop) : Math.max(o, stop) }; break; }
+      best = d > 0 ? Math.max(best, c) : Math.min(best, c);
+      const ns = best - d * R.trailK * atr[j];
+      stop = d > 0 ? Math.max(stop, ns) : Math.min(stop, ns);
+    }
+    busyUntil = ex ? ex.j : n;
+    if (closeT < startSec) continue;
+    const fee = RULES.feePctRoundTrip / (risk / ent * 100);
+    trades.push({
+      entryTime: closeT, dir: d, entry: ent, initStop: ent - d * risk, stop,
+      status: ex ? '已出場' : '持倉中', exitTime: ex ? B[ex.j][0] + H4 : null, exitPrice: ex ? ex.px : null,
+      r: ex ? (ex.px - ent) * d / risk - fee : null,
+    });
+  }
+  return { trades };
+}
+
+export const fmtTW = (sec) => new Date(sec * 1000 + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+export const dirText = (d) => (d > 0 ? '只做多' : d < 0 ? '只做空' : '觀望');
+export const px = (v) => (v == null ? '' : +(+v).toPrecision(8));

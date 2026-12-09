@@ -1,0 +1,113 @@
+{
+  "runAt": "2026-12-09 18:19",
+  "directions": {
+    "BTC": "只做空",
+    "ETH": "觀望",
+    "SOL": "觀望",
+    "XRP": "觀望",
+    "BNB": "觀望"
+  },
+  "trades": [
+    {
+      "coin": "ETH",
+      "entryTime": 1796731200,
+      "dir": -1,
+      "entry": 1457.93,
+      "initStop": 1597.1129987751233,
+      "stop": 1539.6168130730716,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
+      "coin": "SOL",
+      "entryTime": 1796731200,
+      "dir": -1,
+      "entry": 60.317,
+      "initStop": 66.23253968469795,
+      "stop": 64.26711018130571,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1796731200,
+      "dir": -1,
+      "entry": 449.93,
+      "initStop": 488.2681356127265,
+      "stop": 472.76582868383724,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    }
+  ],
+  "tradesV2": [
+    {
+      "coin": "BTC",
+      "entryTime": 1796774400,
+      "dir": -1,
+      "entry": 47305.1,
+      "initStop": 49669.48258156373,
+      "stop": 49669.48258156373,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1796688000,
+      "dir": -1,
+      "entry": 1442.31,
+      "initStop": 1519.286026089881,
+      "stop": 1519.286026089881,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
+      "coin": "SOL",
+      "entryTime": 1796688000,
+      "dir": -1,
+      "entry": 59.115,
+      "initStop": 62.38393966654784,
+      "stop": 62.38393966654784,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1796688000,
+      "dir": -1,
+      "entry": 450.06,
+      "initStop": 471.63514431527574,
+      "stop": 471.63514431527574,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "closed": 0,
+    "totalR": 0,
+    "avgR": null,
+    "winRate": null,
+    "open": 3
+  },
+  "statsV2": {
+    "closed": 0,
+    "totalR": 0,
+    "avgR": null,
+    "winRate": null,
+    "open": 4
+  }
+}
