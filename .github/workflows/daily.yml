@@ -1,0 +1,44 @@
+name: daily-record
+
+on:
+  schedule:
+    - cron: '5 0 * * *'    # 台灣 08:05（v2 進場後）
+    - cron: '5 12 * * *'   # 台灣 20:05（v1 進場後）
+    - cron: '5 13 * * *'   # 台灣 21:05（備援，萬一上一次被 GitHub 跳過）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 紀錄與儀表板
+        id: run
+        run: |
+          set +e
+          node scripts/daily_record.mjs
+          rc=$?
+          node scripts/dashboard.mjs
+          cp 儀表板.html docs/index.html
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+      - name: 存回 GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data docs
+          git diff --cached --quiet || git commit -m "每日紀錄 $(TZ=Asia/Taipei date '+%F %H:%M')"
+          git push
+      - name: 有錯誤就標成失敗（GitHub 會寄信通知）
+        if: steps.run.outputs.rc != '0'
+        run: exit 1
