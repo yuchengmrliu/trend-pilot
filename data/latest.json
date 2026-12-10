@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-09 18:29",
+  "runAt": "2026-12-10 10:54",
   "directions": {
     "BTC": "只做空",
     "ETH": "觀望",
@@ -9,16 +9,28 @@
   },
   "trades": [
     {
+      "coin": "BTC",
+      "entryTime": 1796817600,
+      "dir": -1,
+      "entry": 48558.5,
+      "initStop": 53048.639418145416,
+      "stop": 53048.639418145416,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796731200,
       "dir": -1,
       "entry": 1457.93,
       "initStop": 1597.1129987751233,
-      "stop": 1539.6168130730716,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "stop": 1537.4377549964238,
+      "status": "已出場",
+      "exitTime": 1796832000,
+      "exitPrice": 1537.4377549964238,
+      "r": -0.5817210845359018
     },
     {
       "coin": "SOL",
@@ -26,7 +38,7 @@
       "dir": -1,
       "entry": 60.317,
       "initStop": 66.23253968469795,
-      "stop": 64.26711018130571,
+      "stop": 64.15238802549815,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -38,7 +50,7 @@
       "dir": -1,
       "entry": 449.93,
       "initStop": 488.2681356127265,
-      "stop": 472.76582868383724,
+      "stop": 471.8354123492774,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -53,10 +65,10 @@
       "entry": 47305.1,
       "initStop": 49669.48258156373,
       "stop": 49669.48258156373,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1796832000,
+      "exitPrice": 49669.48258156373,
+      "r": -1.0200073796723357
     },
     {
       "coin": "ETH",
@@ -65,10 +77,10 @@
       "entry": 1442.31,
       "initStop": 1519.286026089881,
       "stop": 1519.286026089881,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1796832000,
+      "exitPrice": 1519.286026089881,
+      "r": -1.0187371324977958
     },
     {
       "coin": "SOL",
@@ -77,10 +89,10 @@
       "entry": 59.115,
       "initStop": 62.38393966654784,
       "stop": 62.38393966654784,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1796832000,
+      "exitPrice": 62.38393966654784,
+      "r": -1.018083845537116
     },
     {
       "coin": "BNB",
@@ -97,17 +109,17 @@
   ],
   "errors": [],
   "stats": {
-    "closed": 0,
-    "totalR": 0,
-    "avgR": null,
-    "winRate": null,
+    "closed": 1,
+    "totalR": -0.58,
+    "avgR": -0.58,
+    "winRate": 0,
     "open": 3
   },
   "statsV2": {
-    "closed": 0,
-    "totalR": 0,
-    "avgR": null,
-    "winRate": null,
-    "open": 4
+    "closed": 3,
+    "totalR": -3.06,
+    "avgR": -1.02,
+    "winRate": 0,
+    "open": 1
   }
 }
