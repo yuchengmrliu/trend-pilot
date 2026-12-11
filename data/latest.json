@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-11 14:33",
+  "runAt": "2026-12-11 22:45",
   "directions": {
     "BTC": "觀望",
     "ETH": "只做空",
@@ -14,7 +14,7 @@
       "dir": -1,
       "entry": 48558.5,
       "initStop": 53048.639418145416,
-      "stop": 50731.56282297991,
+      "stop": 50157.567944304115,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -33,12 +33,24 @@
       "r": -0.5817210845359018
     },
     {
+      "coin": "ETH",
+      "entryTime": 1796990400,
+      "dir": -1,
+      "entry": 1458.79,
+      "initStop": 1579.8938588352414,
+      "stop": 1579.8938588352414,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
       "coin": "SOL",
       "entryTime": 1796731200,
       "dir": -1,
       "entry": 60.317,
       "initStop": 66.23253968469795,
-      "stop": 62.954287678479,
+      "stop": 61.514222539096686,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -50,7 +62,7 @@
       "dir": -1,
       "entry": 449.93,
       "initStop": 488.2681356127265,
-      "stop": 468.66555521613856,
+      "stop": 467.5201981200378,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -124,7 +136,7 @@
       "dir": -1,
       "entry": 450.06,
       "initStop": 471.63514431527574,
-      "stop": 468.66555521613856,
+      "stop": 467.5201981200378,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -137,7 +149,7 @@
     "totalR": -0.58,
     "avgR": -0.58,
     "winRate": 0,
-    "open": 3
+    "open": 4
   },
   "statsV2": {
     "closed": 3,
