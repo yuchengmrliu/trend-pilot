@@ -1,9 +1,9 @@
 {
-  "runAt": "2026-12-10 22:10",
+  "runAt": "2026-12-11 13:47",
   "directions": {
     "BTC": "觀望",
-    "ETH": "觀望",
-    "SOL": "觀望",
+    "ETH": "只做空",
+    "SOL": "只做空",
     "XRP": "觀望",
     "BNB": "觀望"
   },
@@ -14,7 +14,7 @@
       "dir": -1,
       "entry": 48558.5,
       "initStop": 53048.639418145416,
-      "stop": 52668.47563837388,
+      "stop": 50731.56282297991,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -38,7 +38,7 @@
       "dir": -1,
       "entry": 60.317,
       "initStop": 66.23253968469795,
-      "stop": 64.03480692050171,
+      "stop": 62.954287678479,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -50,7 +50,7 @@
       "dir": -1,
       "entry": 449.93,
       "initStop": 488.2681356127265,
-      "stop": 471.5810643599026,
+      "stop": 468.66555521613856,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -83,6 +83,18 @@
       "r": -1.0187371324977958
     },
     {
+      "coin": "ETH",
+      "entryTime": 1796947200,
+      "dir": -1,
+      "entry": 1448.56,
+      "initStop": 1512.3219432507742,
+      "stop": 1512.3219432507742,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
       "coin": "SOL",
       "entryTime": 1796688000,
       "dir": -1,
@@ -95,12 +107,24 @@
       "r": -1.018083845537116
     },
     {
+      "coin": "SOL",
+      "entryTime": 1796947200,
+      "dir": -1,
+      "entry": 57.944,
+      "initStop": 60.49900105764254,
+      "stop": 60.49900105764254,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
       "coin": "BNB",
       "entryTime": 1796688000,
       "dir": -1,
       "entry": 450.06,
       "initStop": 471.63514431527574,
-      "stop": 471.5810643599026,
+      "stop": 468.66555521613856,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -120,6 +144,6 @@
     "totalR": -3.06,
     "avgR": -1.02,
     "winRate": 0,
-    "open": 1
+    "open": 3
   }
 }
