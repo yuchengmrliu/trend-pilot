@@ -5,10 +5,11 @@
 //   data/directions.csv  ← 每天 5 個幣的方向（同一天重跑會覆蓋那一列）
 //   data/latest.json     ← 這次執行的完整結果（給 Claude 讀、寫通知用）
 //   data/trades_v2.csv   ← v2 候選版（台灣 08:00 進場、1.5×ATR 初始停損）的並行紀錄，2026-12-08 起
+//   data/trades_gold.csv / trades_gold_v2.csv ← 黃金實驗（v1 / v2 規則），2026-12-13 起
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COINS, fetchKlines, closedOnly, simulate, simulateV2, fmtTW, dirText, px } from './lib.mjs';
+import { COINS, fetchKlines, closedOnly, simulate, simulateV2, simulateWeekday, fmtTW, dirText, px } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = join(ROOT, 'data');
@@ -41,6 +42,20 @@ for (const c of COINS) {
   } catch (e) { result.errors.push(`${c}: ${e.message}`); }
 }
 
+// 黃金（實驗，2026-12-13 使用者要求加入觀察；研究顯示長期沒有優勢，見 research/傳統商品研究.md）
+// 用 BingX 自家黃金永續 NCCOGOLD2USD，方向/停損規則跟幣一樣（只算週一～週五）；從 2026-12-13 台灣 18:00 之後的訊號才算（不回補）
+const GOLD = { sym: 'NCCOGOLD2USD', start: Date.parse('2026-12-13T10:00:00Z') / 1000 };
+result.gold = { direction: null, trades: [], tradesV2: [] };
+try {
+  const B = closedOnly(await fetchKlines(GOLD.sym, '4h', 1500));
+  if (B.length < 400) throw new Error(`K 線太少（${B.length} 根）`);
+  // 黃金週末休市：用只算週一～週五的版本（見 lib.mjs simulateWeekday）
+  const g1 = simulateWeekday(B, GOLD.start, 'v1');
+  result.gold.direction = g1.weekend ? '週末休市' : dirText(g1.today);
+  result.gold.trades = g1.trades.map((t) => ({ coin: '黃金', ...t }));
+  result.gold.tradesV2 = simulateWeekday(B, GOLD.start, 'v2').trades.map((t) => ({ coin: '黃金', ...t }));
+} catch (e) { result.errors.push(`黃金: ${e.message}`); }
+
 // 交易紀錄（保留使用者在「備註」欄寫的字）
 const HEAD = ['進場時間', '幣種', '方向', '進場價', '初始停損', '目前停損', '狀態', '出場時間', '出場價', 'R(扣手續費)', '備註'];
 function writeTrades(file, list) {
@@ -57,12 +72,14 @@ function writeTrades(file, list) {
 }
 const rows = writeTrades(join(DATA, 'trades.csv'), result.trades);
 const rowsV2 = writeTrades(join(DATA, 'trades_v2.csv'), result.tradesV2);
+const rowsGold = writeTrades(join(DATA, 'trades_gold.csv'), result.gold.trades);
+const rowsGoldV2 = writeTrades(join(DATA, 'trades_gold_v2.csv'), result.gold.tradesV2);
 
 // 每日方向
-const DIRS = join(DATA, 'directions.csv'); const DH = ['日期', ...COINS, '備註'];
+const DIRS = join(DATA, 'directions.csv'); const DH = ['日期', ...COINS, '黃金', '備註'];
 const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 const drows = readCsv(DIRS).filter((r) => r['日期'] !== today);
-drows.push({ '日期': today, ...result.directions, '備註': result.errors.length ? '部分失敗：' + result.errors.join('；') : '' });
+drows.push({ '日期': today, ...result.directions, '黃金': result.gold.direction ?? '', '備註': result.errors.length ? '部分失敗：' + result.errors.join('；') : '' });
 writeCsv(DIRS, DH, drows.sort((a, b) => a['日期'].localeCompare(b['日期'])));
 
 // 統計
@@ -73,6 +90,8 @@ function statsOf(rs) {
 }
 result.stats = statsOf(rows);
 result.statsV2 = statsOf(rowsV2);
+result.statsGold = statsOf(rowsGold);
+result.statsGoldV2 = statsOf(rowsGoldV2);
 writeFileSync(join(DATA, 'latest.json'), JSON.stringify(result, null, 2), 'utf8');
 
 const line = (s) => `已結束 ${s.closed} 筆｜累計 ${s.totalR}R｜平均 ${s.avgR ?? '-'}R｜勝率 ${s.winRate ?? '-'}｜持倉中 ${s.open}`;
@@ -80,4 +99,5 @@ console.log(`執行時間 ${result.runAt}`);
 console.log('今日方向：' + COINS.map((c) => `${c} ${result.directions[c] ?? '失敗'}`).join('｜'));
 console.log('v1 ' + line(result.stats));
 console.log('v2 ' + line(result.statsV2));
+console.log(`黃金（實驗）今日 ${result.gold.direction ?? '失敗'}｜v1 ${line(result.statsGold)}｜v2 ${line(result.statsGoldV2)}`);
 if (result.errors.length) { console.error('錯誤：' + result.errors.join('；')); process.exitCode = 1; }

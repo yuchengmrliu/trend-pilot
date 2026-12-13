@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-13 13:11",
+  "runAt": "2026-12-13 18:40",
   "directions": {
     "BTC": "觀望",
     "ETH": "只做空",
@@ -14,7 +14,7 @@
       "dir": -1,
       "entry": 48558.5,
       "initStop": 53048.639418145416,
-      "stop": 49145.808995723586,
+      "stop": 49122.051210314756,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -38,7 +38,7 @@
       "dir": -1,
       "entry": 1458.79,
       "initStop": 1579.8938588352414,
-      "stop": 1525.7087643703658,
+      "stop": 1525.258138343911,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -50,7 +50,7 @@
       "dir": -1,
       "entry": 60.317,
       "initStop": 66.23253968469795,
-      "stop": 59.82682131054859,
+      "stop": 59.803548359795116,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -62,7 +62,7 @@
       "dir": -1,
       "entry": 0.7811,
       "initStop": 0.8275701011284804,
-      "stop": 0.818395258702898,
+      "stop": 0.8180170259384052,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -75,10 +75,10 @@
       "entry": 449.93,
       "initStop": 488.2681356127265,
       "stop": 459.2109523372785,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797148800,
+      "exitPrice": 459.2109523372785,
+      "r": -0.253817307017097
     }
   ],
   "tradesV2": [
@@ -136,7 +136,7 @@
       "dir": -1,
       "entry": 57.944,
       "initStop": 60.49900105764254,
-      "stop": 59.82682131054859,
+      "stop": 59.803548359795116,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -161,25 +161,44 @@
       "entry": 450.06,
       "initStop": 471.63514431527574,
       "stop": 459.2109523372785,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797148800,
+      "exitPrice": 459.2109523372785,
+      "r": -0.44500338894515573
     }
   ],
   "errors": [],
-  "stats": {
-    "closed": 1,
-    "totalR": -0.58,
-    "avgR": -0.58,
-    "winRate": 0,
-    "open": 5
+  "gold": {
+    "direction": "週末休市",
+    "trades": [],
+    "tradesV2": []
   },
-  "statsV2": {
-    "closed": 3,
-    "totalR": -3.06,
-    "avgR": -1.02,
+  "stats": {
+    "closed": 2,
+    "totalR": -0.83,
+    "avgR": -0.415,
     "winRate": 0,
     "open": 4
+  },
+  "statsV2": {
+    "closed": 4,
+    "totalR": -3.51,
+    "avgR": -0.878,
+    "winRate": 0,
+    "open": 3
+  },
+  "statsGold": {
+    "closed": 0,
+    "totalR": 0,
+    "avgR": null,
+    "winRate": null,
+    "open": 0
+  },
+  "statsGoldV2": {
+    "closed": 0,
+    "totalR": 0,
+    "avgR": null,
+    "winRate": null,
+    "open": 0
   }
 }

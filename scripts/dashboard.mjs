@@ -27,6 +27,8 @@ const tradesV2 = readCsv(join(ROOT, 'data', 'trades_v2.csv'));
 function summary(T) { const c = T.filter((t) => t['R(扣手續費)'] !== '').map((t) => +t['R(扣手續費)']); const s = c.reduce((a, b) => a + b, 0);
   return { n: c.length, total: s, avg: c.length ? s / c.length : null, win: c.length ? c.filter((x) => x > 0).length / c.length : null, open: T.filter((t) => t['狀態'] === '持倉中').length }; }
 const S1 = summary(trades), S2 = summary(tradesV2);
+const goldT = readCsv(join(ROOT, 'data', 'trades_gold.csv')), goldT2 = readCsv(join(ROOT, 'data', 'trades_gold_v2.csv'));
+const G1 = summary(goldT), G2 = summary(goldT2);
 const dirs = readCsv(join(ROOT, 'data', 'directions.csv'));
 const latest = existsSync(join(ROOT, 'data', 'latest.json')) ? JSON.parse(readFileSync(join(ROOT, 'data', 'latest.json'), 'utf8')) : null;
 const v2 = existsSync(join(ROOT, 'research', 'v2_summary.json')) ? JSON.parse(readFileSync(join(ROOT, 'research', 'v2_summary.json'), 'utf8')) : null;
@@ -96,6 +98,12 @@ ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${es
 <p class="note">v2 停損只有 v1 的一半寬，所以同樣 1R 的部位是 v1 的兩倍大。比較時看累計 R 和回撤，不要只看勝率；v2 勝率約 31%，回測裡出現過連虧 20 筆以上。</p>
 ${tradesV2.length ? `<div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...tradesV2].reverse().map((t) => { const r = t['R(扣手續費)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : ''}
 </section>
+<section class="card"><h2>黃金（實驗觀察，2026-12-13 起；不算進上面的 v1/v2 比較）</h2>
+<div class="chips"><div class="coin"><b>今日方向</b>${chip(latest?.gold?.direction)}</div></div>
+<div class="scroll"><table><tr><th></th><th>已結束</th><th>累計 R</th><th>平均每筆</th><th>勝率</th><th>持倉中</th></tr>
+${[['v1（20:00 進、3×ATR）', G1], ['v2（08:00 進、1.5×ATR）', G2]].map(([k, g]) => `<tr><td><b>${k}</b></td><td>${g.n}</td><td class="${g.total >= 0 ? 'pos' : 'neg'}">${fmtR(g.total)}</td><td>${fmtR(g.avg)}</td><td>${g.win == null ? '—' : Math.round(g.win * 100) + '%'}</td><td>${g.open}</td></tr>`).join('')}</table></div>
+${goldT.length || goldT2.length ? `<div class="scroll"><table><tr><th>版本</th><th>進場時間</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...goldT.map((t) => ['v1', t]), ...goldT2.map((t) => ['v2', t])].sort((a, b) => b[1]['進場時間'].localeCompare(a[1]['進場時間'])).map(([v, t]) => { const r = t['R(扣手續費)']; return `<tr><td>${v}</td><td>${esc(t['進場時間'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有黃金交易。</div>'}
+<p class="note">BingX 黃金永續（NCCOGOLD2USD），方向和停損規則跟幣一樣；黃金週末休市，所以日 K 和 ATR 只用週一～週五，週末不進場（但週末報價打到停損一樣算出場）。研究結果：近 2 年回測為正（v2 約 +0.23R），但拉長到 2020 年起約 0～−0.10R，多半是黃金這兩年大漲造成的；這裡只是觀察，樣本要到約 50 筆才有意義。</p></section>
 ${v2 ? `<section class="card"><h2>v2 研究進度</h2><p>${esc(v2.結論)}</p><p class="note">更新：${esc(v2.日期)}</p></section>` : ''}
 <p class="note">研究與紀錄用途，不是投資建議。資料夾：D:\\Projects\\趨勢指標</p>
 </main></body></html>`;

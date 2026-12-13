@@ -15,6 +15,8 @@
 !/data/trades_v2.csv
 !/data/directions.csv
 !/data/latest.json
+!/data/trades_gold.csv
+!/data/trades_gold_v2.csv
 !/research/
 /research/*
 !/research/v2_summary.json

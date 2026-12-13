@@ -165,3 +165,49 @@ export function simulateV2(B, startSec = 0, R = RULES_V2) {
 export const fmtTW = (sec) => new Date(sec * 1000 + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 export const dirText = (d) => (d > 0 ? '只做多' : d < 0 ? '只做空' : '觀望');
 export const px = (v) => (v == null ? '' : +(+v).toPrecision(8));
+
+// ── 黃金等「週末休市」商品用（2026-12-13 起黃金實驗）─────────────────────────────
+// BingX 的黃金永續週末也有報價，但幾乎不動（真實市場休市）。週末的小 K 棒會讓日線偏見變成雜訊、ATR 變小，所以：
+//   1) 日 K、EMA50、ATR 都只用週一～週五（UTC）的 K 棒算
+//   2) 只在週一～週五進場（v1：UTC 08:00 開盤那根收盤；v2：UTC 00:00 那根收盤）
+//   3) 週末 K 棒照樣檢查會不會打到停損（BingX 週末真的會成交），但不移動停損
+// 方向、停損倍數、移動停損、手續費都跟 v1 / v2 一樣。
+export function simulateWeekday(B, startSec = 0, ver = 'v1') {
+  const H4 = 4 * 3600; const wd = (t) => { const g = new Date(t * 1000).getUTCDay(); return g >= 1 && g <= 5; };
+  const W = B.map((b, i) => [b, i]).filter(([b]) => wd(b[0]));
+  const atrW = atrRMA(W.map(([b]) => b)); const atr = new Map(W.map(([, i], k) => [i, atrW[k]]));
+  const days = []; const pos = new Map();
+  for (const [b] of W) { const d = Math.floor(b[0] / 86400);
+    if (!pos.has(d)) { pos.set(d, days.length); days.push({ d, o: b[1], h: b[2], l: b[3], c: b[4], n: 1 }); }
+    else { const x = days[pos.get(d)]; x.h = Math.max(x.h, b[2]); x.l = Math.min(x.l, b[3]); x.c = b[4]; x.n++; } }
+  const k = 2 / (RULES.emaLen + 1); let e = null; const ema = days.map((x) => (e = e == null ? x.c : x.c * k + e * (1 - k)));
+  const dirBefore = (day) => { // 用 day 之前最近兩個完整交易日
+    let i = days.length - 1; while (i >= 0 && days[i].d >= day) i--;
+    if (i < RULES.emaLen + 1 || days[i].n < 4) return 0; const p = days[i], pp = days[i - 1];
+    const bias = p.c > pp.h ? 1 : p.c < pp.l ? -1 : (p.h > pp.h && p.c <= pp.h) ? -1 : (p.l < pp.l && p.c >= pp.l) ? 1 : (p.c > p.o ? 1 : -1);
+    const regime = Math.sign(p.c - ema[i]); return bias === regime ? bias : 0;
+  };
+  const stopK = ver === 'v2' ? RULES_V2.stopK : RULES.trailK, trailK = ver === 'v2' ? RULES_V2.trailK : RULES.trailK;
+  const trades = []; let busy = -1;
+  for (let i = 1; i < B.length; i++) {
+    const closeT = B[i][0] + H4; if (i <= busy || !atr.has(i)) continue;
+    const isEntry = ver === 'v2' ? new Date(closeT * 1000).getUTCHours() === 0 && wd(closeT) : new Date(B[i][0] * 1000).getUTCHours() === RULES.entryHourUTC;
+    if (!isEntry) continue;
+    const d = dirBefore(Math.floor(closeT / 86400)); if (!d) continue;
+    const ent = B[i][4]; const risk = stopK * atr.get(i); let stop = ent - d * risk, best = ent, ex = null;
+    for (let j = i + 1; j < B.length; j++) {
+      const [, o, h, l, c] = B[j];
+      if (d > 0 ? l <= stop : h >= stop) { ex = { j, px: d > 0 ? Math.min(o, stop) : Math.max(o, stop) }; break; }
+      if (!atr.has(j)) continue; // 週末不移動停損
+      best = d > 0 ? Math.max(best, c) : Math.min(best, c); const ns = best - d * trailK * atr.get(j);
+      stop = d > 0 ? Math.max(stop, ns) : Math.min(stop, ns);
+    }
+    busy = ex ? ex.j : B.length;
+    if (closeT < startSec) continue;
+    const fee = RULES.feePctRoundTrip / (risk / ent * 100);
+    trades.push({ entryTime: closeT, dir: d, entry: ent, initStop: ent - d * risk, stop, status: ex ? '已出場' : '持倉中',
+      exitTime: ex ? B[ex.j][0] + H4 : null, exitPrice: ex ? ex.px : null, r: ex ? (ex.px - ent) * d / risk - fee : null });
+  }
+  const todayDay = Math.floor(Date.now() / 1000 / 86400);
+  return { trades, today: wd(Date.now() / 1000) ? dirBefore(todayDay) : 0, weekend: !wd(Date.now() / 1000) };
+}
