@@ -74,7 +74,7 @@ svg{width:100%;height:auto}.line{fill:none;stroke:var(--accent);stroke-width:2.2
 .alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 10%,var(--card))}.note{color:var(--mute);font-size:12.5px}
 </style></head><body><main>
 <h1>趨勢領航 v1 實盤追蹤</h1>
-<p class="sub">更新時間：${esc(latest?.runAt || '—')}（每天台灣約 08:10、20:10 自動更新）・資料：BingX 永續 4H・從 2026-12-08 開始追蹤</p>
+<p class="sub">更新時間：${esc(latest?.runAt || '—')}（每天早晚自動更新；GitHub 排程有時會晚幾小時）・資料：BingX 永續 4H・從 2026-12-08 開始追蹤</p>
 ${alarm ? `<div class="card alarm"><b>累計已虧到 ${total.toFixed(1)}R，達到 −15R 停下檢查門檻：先暫停照策略下單，等月度檢討。</b></div>` : ''}
 ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${esc(latest.errors.join('；'))}</div>` : ''}
 <section class="card"><h2>今日方向（台灣 20:00 收盤時檢查進場）</h2><div class="chips">${COINS.map((c) => `<div class="coin"><b>${c}</b>${chip(today[c])}</div>`).join('')}</div></section>
