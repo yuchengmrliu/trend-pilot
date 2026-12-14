@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-14 22:27",
+  "runAt": "2026-12-15 00:24",
   "directions": {
     "BTC": "只做空",
     "ETH": "只做空",
@@ -14,7 +14,7 @@
       "dir": -1,
       "entry": 48558.5,
       "initStop": 53048.639418145416,
-      "stop": 48814.42121347571,
+      "stop": 48779.726841084586,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -62,7 +62,7 @@
       "dir": -1,
       "entry": 0.7811,
       "initStop": 0.8275701011284804,
-      "stop": 0.8129329200648283,
+      "stop": 0.8098091400601977,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -86,7 +86,7 @@
       "dir": -1,
       "entry": 446.21,
       "initStop": 465.1851224559391,
-      "stop": 465.1851224559391,
+      "stop": 464.9826137090863,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
