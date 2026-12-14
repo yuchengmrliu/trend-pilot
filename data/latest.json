@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-14 12:38",
+  "runAt": "2026-12-14 22:27",
   "directions": {
     "BTC": "只做空",
     "ETH": "只做空",
@@ -14,7 +14,7 @@
       "dir": -1,
       "entry": 48558.5,
       "initStop": 53048.639418145416,
-      "stop": 48925.065184240935,
+      "stop": 48814.42121347571,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -38,7 +38,7 @@
       "dir": -1,
       "entry": 1458.79,
       "initStop": 1579.8938588352414,
-      "stop": 1517.6856611630685,
+      "stop": 1517.684728247748,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -50,7 +50,7 @@
       "dir": -1,
       "entry": 60.317,
       "initStop": 66.23253968469795,
-      "stop": 59.464920754480126,
+      "stop": 59.34084325714024,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -62,7 +62,7 @@
       "dir": -1,
       "entry": 0.7811,
       "initStop": 0.8275701011284804,
-      "stop": 0.8153156725798312,
+      "stop": 0.8129329200648283,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -79,6 +79,18 @@
       "exitTime": 1797148800,
       "exitPrice": 459.2109523372785,
       "r": -0.253817307017097
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1797249600,
+      "dir": -1,
+      "entry": 446.21,
+      "initStop": 465.1851224559391,
+      "stop": 465.1851224559391,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
     }
   ],
   "tradesV2": [
@@ -124,7 +136,7 @@
       "dir": -1,
       "entry": 1448.56,
       "initStop": 1512.3219432507742,
-      "stop": 1511.9756611630687,
+      "stop": 1511.974728247748,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -148,7 +160,7 @@
       "dir": -1,
       "entry": 57.944,
       "initStop": 60.49900105764254,
-      "stop": 59.464920754480126,
+      "stop": 59.34084325714024,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -202,7 +214,7 @@
     "totalR": -0.83,
     "avgR": -0.415,
     "winRate": 0,
-    "open": 4
+    "open": 5
   },
   "statsV2": {
     "closed": 4,
