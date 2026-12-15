@@ -54,6 +54,9 @@ try {
   result.gold.direction = g1.weekend ? '週末休市' : dirText(g1.today);
   result.gold.trades = g1.trades.map((t) => ({ coin: '黃金', ...t }));
   result.gold.tradesV2 = simulateWeekday(B, GOLD.start, 'v2').trades.map((t) => ({ coin: '黃金', ...t }));
+  // 開始觀察前就已經拿著、還沒出場的部位：不計分，但它會擋住新進場（一次一筆），所以列出來說明
+  result.gold.preOpen = ['v1', 'v2'].flatMap((v) => simulateWeekday(B, 0, v).trades.filter((t) => t.entryTime < GOLD.start && t.status === '持倉中')
+    .map((t) => ({ ver: v, entryTime: fmtTW(t.entryTime), dir: t.dir > 0 ? '多' : '空', entry: px(t.entry), stop: px(t.stop) })));
 } catch (e) { result.errors.push(`黃金: ${e.message}`); }
 
 // 交易紀錄（保留使用者在「備註」欄寫的字）
