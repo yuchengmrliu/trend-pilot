@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-15 00:24",
+  "runAt": "2026-12-15 18:11",
   "directions": {
     "BTC": "只做空",
     "ETH": "只做空",
@@ -14,7 +14,7 @@
       "dir": -1,
       "entry": 48558.5,
       "initStop": 53048.639418145416,
-      "stop": 48779.726841084586,
+      "stop": 46945.14161568661,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -38,7 +38,7 @@
       "dir": -1,
       "entry": 1458.79,
       "initStop": 1579.8938588352414,
-      "stop": 1517.684728247748,
+      "stop": 1456.6083450027709,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -50,7 +50,7 @@
       "dir": -1,
       "entry": 60.317,
       "initStop": 66.23253968469795,
-      "stop": 59.34084325714024,
+      "stop": 58.55132041424959,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -62,7 +62,7 @@
       "dir": -1,
       "entry": 0.7811,
       "initStop": 0.8275701011284804,
-      "stop": 0.8098091400601977,
+      "stop": 0.7749337918903402,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -86,7 +86,7 @@
       "dir": -1,
       "entry": 446.21,
       "initStop": 465.1851224559391,
-      "stop": 464.9826137090863,
+      "stop": 442.80636479969843,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -112,7 +112,7 @@
       "dir": -1,
       "entry": 47573.9,
       "initStop": 48901.53259212047,
-      "stop": 48901.53259212047,
+      "stop": 46945.14161568661,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -136,7 +136,7 @@
       "dir": -1,
       "entry": 1448.56,
       "initStop": 1512.3219432507742,
-      "stop": 1511.974728247748,
+      "stop": 1456.6083450027709,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -160,7 +160,7 @@
       "dir": -1,
       "entry": 57.944,
       "initStop": 60.49900105764254,
-      "stop": 59.34084325714024,
+      "stop": 58.55132041424959,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -172,7 +172,7 @@
       "dir": -1,
       "entry": 0.7741,
       "initStop": 0.8008749334311676,
-      "stop": 0.8008749334311676,
+      "stop": 0.7749337918903402,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -196,7 +196,7 @@
       "dir": -1,
       "entry": 449.08,
       "initStop": 459.0591593124936,
-      "stop": 459.0591593124936,
+      "stop": 442.80636479969843,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -205,9 +205,22 @@
   ],
   "errors": [],
   "gold": {
-    "direction": "觀望",
+    "direction": "只做空",
     "trades": [],
-    "tradesV2": []
+    "tradesV2": [
+      {
+        "coin": "黃金",
+        "entryTime": 1797292800,
+        "dir": -1,
+        "entry": 3669.09,
+        "initStop": 3730.6608086633796,
+        "stop": 3730.6608086633796,
+        "status": "持倉中",
+        "exitTime": null,
+        "exitPrice": null,
+        "r": null
+      }
+    ]
   },
   "stats": {
     "closed": 2,
@@ -235,6 +248,6 @@
     "totalR": 0,
     "avgR": null,
     "winRate": null,
-    "open": 0
+    "open": 1
   }
 }
