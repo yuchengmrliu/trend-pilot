@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-16 03:39",
+  "runAt": "2026-12-16 04:55",
   "directions": {
     "BTC": "只做空",
     "ETH": "只做空",
@@ -215,10 +215,10 @@
         "entry": 3669.09,
         "initStop": 3730.6608086633796,
         "stop": 3730.6608086633796,
-        "status": "持倉中",
-        "exitTime": null,
-        "exitPrice": null,
-        "r": null
+        "status": "已出場",
+        "exitTime": 1797364800,
+        "exitPrice": 3730.6608086633796,
+        "r": -1.059591388835899
       }
     ]
   },
@@ -244,10 +244,10 @@
     "open": 0
   },
   "statsGoldV2": {
-    "closed": 0,
-    "totalR": 0,
-    "avgR": null,
-    "winRate": null,
-    "open": 1
+    "closed": 1,
+    "totalR": -1.06,
+    "avgR": -1.06,
+    "winRate": 0,
+    "open": 0
   }
 }
