@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-17 20:25",
+  "runAt": "2026-12-18 01:58",
   "directions": {
     "BTC": "觀望",
     "ETH": "觀望",
@@ -15,10 +15,10 @@
       "entry": 48558.5,
       "initStop": 53048.639418145416,
       "stop": 46063.6146225406,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 46063.6146225406,
+      "r": 0.544822031042818
     },
     {
       "coin": "ETH",
@@ -51,10 +51,10 @@
       "entry": 60.317,
       "initStop": 66.23253968469795,
       "stop": 57.40232943918382,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 57.40232943918382,
+      "r": 0.48251786192892715
     },
     {
       "coin": "XRP",
@@ -87,10 +87,10 @@
       "entry": 446.21,
       "initStop": 465.1851224559391,
       "stop": 442.0568162397911,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 442.0568162397911,
+      "r": 0.195359675217728
     }
   ],
   "tradesV2": [
@@ -113,10 +113,10 @@
       "entry": 47573.9,
       "initStop": 48901.53259212047,
       "stop": 46063.6146225406,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 46063.6146225406,
+      "r": 1.1017441769211103
     },
     {
       "coin": "ETH",
@@ -161,10 +161,10 @@
       "entry": 57.944,
       "initStop": 60.49900105764254,
       "stop": 57.40232943918382,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 57.40232943918382,
+      "r": 0.18932538574465668
     },
     {
       "coin": "XRP",
@@ -197,10 +197,10 @@
       "entry": 449.08,
       "initStop": 459.0591593124936,
       "stop": 442.0568162397911,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 442.0568162397911,
+      "r": 0.6587833257635538
     }
   ],
   "errors": [],
@@ -232,18 +232,18 @@
     ]
   },
   "stats": {
-    "closed": 4,
-    "totalR": -0.18,
-    "avgR": -0.045,
-    "winRate": 0.5,
-    "open": 3
+    "closed": 7,
+    "totalR": 1.04,
+    "avgR": 0.149,
+    "winRate": 0.714,
+    "open": 0
   },
   "statsV2": {
-    "closed": 6,
-    "totalR": -2.75,
-    "avgR": -0.458,
-    "winRate": 0.333,
-    "open": 3
+    "closed": 9,
+    "totalR": -0.8,
+    "avgR": -0.089,
+    "winRate": 0.556,
+    "open": 0
   },
   "statsGold": {
     "closed": 0,
