@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-18 15:16",
+  "runAt": "2026-12-18 20:25",
   "directions": {
     "BTC": "只做空",
     "ETH": "觀望",
@@ -19,6 +19,18 @@
       "exitTime": 1797523200,
       "exitPrice": 46063.6146225406,
       "r": 0.544822031042818
+    },
+    {
+      "coin": "BTC",
+      "entryTime": 1797595200,
+      "dir": -1,
+      "entry": 44513,
+      "initStop": 47709.10487742015,
+      "stop": 47709.10487742015,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
     },
     {
       "coin": "ETH",
@@ -57,6 +69,18 @@
       "r": 0.48251786192892715
     },
     {
+      "coin": "SOL",
+      "entryTime": 1797595200,
+      "dir": -1,
+      "entry": 55.287,
+      "initStop": 59.1935488296095,
+      "stop": 59.1935488296095,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
       "coin": "XRP",
       "entryTime": 1797076800,
       "dir": -1,
@@ -91,6 +115,18 @@
       "exitTime": 1797523200,
       "exitPrice": 442.0568162397911,
       "r": 0.195359675217728
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1797595200,
+      "dir": -1,
+      "entry": 433.44,
+      "initStop": 457.1169910227629,
+      "stop": 457.1169910227629,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
     }
   ],
   "tradesV2": [
@@ -242,7 +278,20 @@
   "errors": [],
   "gold": {
     "direction": "只做空",
-    "trades": [],
+    "trades": [
+      {
+        "coin": "黃金",
+        "entryTime": 1797595200,
+        "dir": -1,
+        "entry": 3655.23,
+        "initStop": 3752.9124182049636,
+        "stop": 3752.9124182049636,
+        "status": "持倉中",
+        "exitTime": null,
+        "exitPrice": null,
+        "r": null
+      }
+    ],
     "tradesV2": [
       {
         "coin": "黃金",
@@ -276,7 +325,7 @@
     "totalR": 1.04,
     "avgR": 0.149,
     "winRate": 0.714,
-    "open": 0
+    "open": 3
   },
   "statsV2": {
     "closed": 9,
@@ -290,7 +339,7 @@
     "totalR": 0,
     "avgR": null,
     "winRate": null,
-    "open": 0
+    "open": 1
   },
   "statsGoldV2": {
     "closed": 1,
