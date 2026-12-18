@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-18 02:39",
+  "runAt": "2026-12-18 08:25",
   "directions": {
     "BTC": "觀望",
     "ETH": "觀望",
@@ -119,6 +119,18 @@
       "r": 1.1017441769211103
     },
     {
+      "coin": "BTC",
+      "entryTime": 1797552000,
+      "dir": -1,
+      "entry": 44819.4,
+      "initStop": 46512.62307320002,
+      "stop": 46512.62307320002,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796688000,
       "dir": -1,
@@ -167,6 +179,18 @@
       "r": 0.18932538574465668
     },
     {
+      "coin": "SOL",
+      "entryTime": 1797552000,
+      "dir": -1,
+      "entry": 56.077,
+      "initStop": 58.13929448986082,
+      "stop": 58.13929448986082,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
+    },
+    {
       "coin": "XRP",
       "entryTime": 1797033600,
       "dir": -1,
@@ -201,11 +225,23 @@
       "exitTime": 1797523200,
       "exitPrice": 442.0568162397911,
       "r": 0.6587833257635538
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1797552000,
+      "dir": -1,
+      "entry": 435.59,
+      "initStop": 448.0792065012429,
+      "stop": 448.0792065012429,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null
     }
   ],
   "errors": [],
   "gold": {
-    "direction": "觀望",
+    "direction": "只做空",
     "trades": [],
     "tradesV2": [
       {
@@ -219,17 +255,21 @@
         "exitTime": 1797364800,
         "exitPrice": 3730.6608086633796,
         "r": -1.059591388835899
+      },
+      {
+        "coin": "黃金",
+        "entryTime": 1797552000,
+        "dir": -1,
+        "entry": 3696.46,
+        "initStop": 3747.3520790975012,
+        "stop": 3747.3520790975012,
+        "status": "持倉中",
+        "exitTime": null,
+        "exitPrice": null,
+        "r": null
       }
     ],
-    "preOpen": [
-      {
-        "ver": "v1",
-        "entryTime": "2026-12-08 20:00",
-        "dir": "空",
-        "entry": 3787.53,
-        "stop": 3723.0657
-      }
-    ]
+    "preOpen": []
   },
   "stats": {
     "closed": 7,
@@ -243,7 +283,7 @@
     "totalR": -0.8,
     "avgR": -0.089,
     "winRate": 0.556,
-    "open": 0
+    "open": 3
   },
   "statsGold": {
     "closed": 0,
@@ -257,6 +297,6 @@
     "totalR": -1.06,
     "avgR": -1.06,
     "winRate": 0,
-    "open": 0
+    "open": 1
   }
 }
