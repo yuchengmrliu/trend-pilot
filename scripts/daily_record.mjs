@@ -6,11 +6,12 @@
 //   data/latest.json     ← 這次執行的完整結果（給 Claude 讀、寫通知用）
 //   data/trades_v2.csv   ← v2 候選版（台灣 08:00 進場、1.5×ATR 初始停損）的並行紀錄，2026-12-08 起
 //   data/trades_v3.csv   ← v3 候選版（v2 + 自有紅綠燈：同向燈少於 3 個的那筆不做），2026-12-08 起
+//   data/trades_v3b.csv  ← v3b 候選版（v3 但移動停損 4×ATR），2026-12-19 加入、從 2026-12-08 起算
 //   data/trades_gold.csv / trades_gold_v2.csv ← 黃金實驗（v1 / v2 規則），2026-12-13 起
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COINS, fetchKlines, closedOnly, simulate, simulateV2, simulateWeekday, fmtTW, dirText, px, lightsAt, V3_MIN_LIGHTS, fetchFunding, applyCosts } from './lib.mjs';
+import { COINS, fetchKlines, closedOnly, simulate, simulateV2, simulateWeekday, RULES_V2, fmtTW, dirText, px, lightsAt, V3_MIN_LIGHTS, fetchFunding, applyCosts } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = join(ROOT, 'data');
@@ -31,9 +32,9 @@ function readCsv(file) {
 }
 const writeCsv = (file, head, rows) => writeFileSync(file, '﻿' + [head.join(','), ...rows.map((r) => head.map((h) => csvEsc(r[h])).join(','))].join('\r\n') + '\r\n', 'utf8');
 
-const result = { runAt: fmtTW(Date.now() / 1000), directions: {}, trades: [], tradesV2: [], tradesV3: [], lightsNow: {}, errors: [] };
+const result = { runAt: fmtTW(Date.now() / 1000), directions: {}, trades: [], tradesV2: [], tradesV3: [], tradesV3b: [], lightsNow: {}, errors: [] };
 // v3 燈號：之前算過的沿用（15 分 K 只抓得到最近約 15 天）
-const oldV3 = new Map(readCsv(join(DATA, 'trades_v3.csv')).map((r) => [r['進場時間'] + '|' + r['幣種'], r['紅綠燈(D/4h/1h/30m/15m)']]));
+const oldV3 = new Map([...readCsv(join(DATA, 'trades_v3b.csv')), ...readCsv(join(DATA, 'trades_v3.csv'))].map((r) => [r['進場時間'] + '|' + r['幣種'], r['紅綠燈(D/4h/1h/30m/15m)']]));
 for (const c of COINS) {
   try {
     const B = closedOnly(await fetchKlines(c, '4h', 1500));
@@ -53,6 +54,13 @@ for (const c of COINS) {
         const l = saved ? saved.split('/').map(Number) : at(t.entryTime);
         const aligned = l ? l.filter((v) => (t.dir > 0 ? v === 1 : v === 0)).length : null;
         result.tradesV3.push({ coin: c, ...t, lights: l ? l.join('/') : '', aligned, take: aligned == null || aligned >= V3_MIN_LIGHTS });
+      }
+      // v3b：同 v3，但 v2 的移動停損改 4×ATR（2026-12-19 研究：新舊幣都改善，候選觀察）
+      for (const t of simulateV2(B, START, { ...RULES_V2, trailK: 4 }).trades.map((t) => applyCosts(t, fund))) {
+        const saved = oldV3.get(fmtTW(t.entryTime) + '|' + c);
+        const l = saved ? saved.split('/').map(Number) : at(t.entryTime);
+        const aligned = l ? l.filter((v) => (t.dir > 0 ? v === 1 : v === 0)).length : null;
+        result.tradesV3b.push({ coin: c, ...t, lights: l ? l.join('/') : '', aligned, take: aligned == null || aligned >= V3_MIN_LIGHTS });
       }
     } catch (e) { result.errors.push(`${c} v3 燈號: ${e.message}`); }
   } catch (e) { result.errors.push(`${c}: ${e.message}`); }
@@ -94,11 +102,13 @@ const rows = writeTrades(join(DATA, 'trades.csv'), result.trades);
 const rowsV2 = writeTrades(join(DATA, 'trades_v2.csv'), result.tradesV2);
 // v3：列出 v2 每一筆，標明做或跳過；跳過的不算 R
 const HEAD3 = [...HEAD.slice(0, -1), '紅綠燈(D/4h/1h/30m/15m)', '同向燈數', 'v3', '備註'];
-const rowsV3 = [...result.tradesV3].sort((a, b) => a.entryTime - b.entryTime).map((t) => ({
+const v3rows = (list) => [...list].sort((a, b) => a.entryTime - b.entryTime).map((t) => ({
   '進場時間': fmtTW(t.entryTime), '幣種': t.coin, '方向': t.dir > 0 ? '多' : '空', '進場價': px(t.entry), '初始停損': px(t.initStop), '目前停損': t.take ? px(t.stop) : '', '狀態': t.take ? t.status : '跳過',
   '出場時間': t.take && t.exitTime ? fmtTW(t.exitTime) : '', '出場價': t.take ? px(t.exitPrice) : '', 'R(扣全部成本)': t.take && t.r != null ? t.r.toFixed(2) : '', '資金費(R)': t.take && t.fundingR != null ? (-t.fundingR).toFixed(3) : '', '滑價(R)': t.take && t.r != null ? (-t.slipR).toFixed(3) : '',
   '紅綠燈(D/4h/1h/30m/15m)': t.lights, '同向燈數': t.aligned ?? '', 'v3': t.take ? '進場' : `跳過（v2 這筆 ${t.r == null ? '持倉中' : (t.r >= 0 ? '+' : '') + t.r.toFixed(2) + 'R'}）`, '備註': '' }));
+const rowsV3 = v3rows(result.tradesV3), rowsV3b = v3rows(result.tradesV3b).map((r) => ({ ...r, 'v3': r['v3'].replace('v2 這筆', '這筆') }));
 if (rowsV3.length) writeCsv(join(DATA, 'trades_v3.csv'), HEAD3, rowsV3);
+if (rowsV3b.length) writeCsv(join(DATA, 'trades_v3b.csv'), HEAD3, rowsV3b);
 const rowsGold = writeTrades(join(DATA, 'trades_gold.csv'), result.gold.trades);
 const rowsGoldV2 = writeTrades(join(DATA, 'trades_gold_v2.csv'), result.gold.tradesV2);
 
@@ -118,6 +128,7 @@ function statsOf(rs) {
 result.stats = statsOf(rows);
 result.statsV2 = statsOf(rowsV2);
 result.statsV3 = { ...statsOf(rowsV3), skipped: rowsV3.filter((r) => r['狀態'] === '跳過').length };
+result.statsV3b = { ...statsOf(rowsV3b), skipped: rowsV3b.filter((r) => r['狀態'] === '跳過').length };
 result.statsGold = statsOf(rowsGold);
 result.statsGoldV2 = statsOf(rowsGoldV2);
 writeFileSync(join(DATA, 'latest.json'), JSON.stringify(result, null, 2), 'utf8');
@@ -128,5 +139,6 @@ console.log('今日方向：' + COINS.map((c) => `${c} ${result.directions[c] ??
 console.log('v1 ' + line(result.stats));
 console.log('v2 ' + line(result.statsV2));
 console.log('v3 ' + line(result.statsV3) + `｜跳過 ${result.statsV3.skipped}`);
+console.log('v3b ' + line(result.statsV3b) + `｜跳過 ${result.statsV3b.skipped}`);
 console.log(`黃金（實驗）今日 ${result.gold.direction ?? '失敗'}｜v1 ${line(result.statsGold)}｜v2 ${line(result.statsGoldV2)}`);
 if (result.errors.length) { console.error('錯誤：' + result.errors.join('；')); process.exitCode = 1; }
