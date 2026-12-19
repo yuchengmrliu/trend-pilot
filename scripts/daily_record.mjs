@@ -5,7 +5,7 @@
 //   data/directions.csv  ← 每天 5 個幣的方向（同一天重跑會覆蓋那一列）
 //   data/latest.json     ← 這次執行的完整結果（給 Claude 讀、寫通知用）
 //   data/trades_v2.csv   ← v2 候選版（台灣 08:00 進場、1.5×ATR 初始停損）的並行紀錄，2026-12-08 起
-//   data/trades_v3.csv   ← v3 候選版（v2 + 自有紅綠燈：同向燈 0～1 個的那筆不做），2026-12-08 起
+//   data/trades_v3.csv   ← v3 候選版（v2 + 自有紅綠燈：同向燈少於 3 個的那筆不做），2026-12-08 起
 //   data/trades_gold.csv / trades_gold_v2.csv ← 黃金實驗（v1 / v2 規則），2026-12-13 起
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -43,7 +43,7 @@ for (const c of COINS) {
     for (const t of trades) result.trades.push({ coin: c, ...t });
     const v2t = simulateV2(B, START).trades;
     for (const t of v2t) result.tradesV2.push({ coin: c, ...t });
-    // v3：v2 的每一筆，進場當下同向燈 < 2 個就不做（等 v2 那筆結束前也不另外進場）
+    // v3：v2 的每一筆，進場當下同向燈 < V3_MIN_LIGHTS 個就不做（等 v2 那筆結束前也不另外進場）
     try {
       const at = lightsAt(closedOnly(await fetchKlines(c, '15m', 1500), 900));
       const now = at(Math.floor(Date.now() / 1000)); result.lightsNow[c] = now ? now.join('') : null;
