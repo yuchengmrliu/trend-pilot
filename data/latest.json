@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-19 02:24",
+  "runAt": "2026-12-19 08:25",
   "directions": {
     "BTC": "只做空",
     "ETH": "觀望",
@@ -221,10 +221,10 @@
       "entry": 56.077,
       "initStop": 58.13929448986082,
       "stop": 58.13929448986082,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797638400,
+      "exitPrice": 58.13929448986082,
+      "r": -1.0271915578864708
     },
     {
       "coin": "XRP",
@@ -269,15 +269,15 @@
       "entry": 435.59,
       "initStop": 448.0792065012429,
       "stop": 448.0792065012429,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797638400,
+      "exitPrice": 448.0792065012429,
+      "r": -1.0348773158612319
     }
   ],
   "errors": [],
   "gold": {
-    "direction": "只做空",
+    "direction": "週末休市",
     "trades": [
       {
         "coin": "黃金",
@@ -285,7 +285,7 @@
         "dir": -1,
         "entry": 3655.23,
         "initStop": 3752.9124182049636,
-        "stop": 3742.0551026188946,
+        "stop": 3736.9635833805773,
         "status": "持倉中",
         "exitTime": null,
         "exitPrice": null,
@@ -311,7 +311,7 @@
         "dir": -1,
         "entry": 3696.46,
         "initStop": 3747.3520790975012,
-        "stop": 3742.0551026188946,
+        "stop": 3736.9635833805773,
         "status": "持倉中",
         "exitTime": null,
         "exitPrice": null,
@@ -328,11 +328,11 @@
     "open": 3
   },
   "statsV2": {
-    "closed": 9,
-    "totalR": -0.8,
-    "avgR": -0.089,
-    "winRate": 0.556,
-    "open": 3
+    "closed": 11,
+    "totalR": -2.86,
+    "avgR": -0.26,
+    "winRate": 0.455,
+    "open": 1
   },
   "statsGold": {
     "closed": 0,
