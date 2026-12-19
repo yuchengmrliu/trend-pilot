@@ -7,12 +7,13 @@
 //   data/trades_v2.csv   ← v2 候選版（台灣 08:00 進場、1.5×ATR 初始停損）的並行紀錄，2026-12-08 起
 //   data/trades_v3.csv   ← v3 候選版（v2 + 自有紅綠燈：同向燈少於 3 個的那筆不做），2026-12-08 起
 //   data/trades_v3b.csv  ← v3b 候選版（v3 但移動停損 4×ATR），2026-12-19 加入、從 2026-12-08 起算
+//   data/trades_v4.csv   ← v4 候選版（v2 不看燈 + 移動 4×ATR + 波動過濾 360 天第 60 百分位），2026-12-19 加入
 //   data/trades_v3c.csv  ← v3c 候選版（v3b + 波動過濾：4H ATR% 高於過去 360 天第 67 百分位不做），2026-12-19 加入
 //   data/trades_gold.csv / trades_gold_v2.csv ← 黃金實驗（v1 / v2 規則），2026-12-13 起
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COINS, fetchKlines, closedOnly, simulate, simulateV2, simulateWeekday, RULES_V2, fmtTW, dirText, px, lightsAt, V3_MIN_LIGHTS, fetchFunding, applyCosts, volFilterAt } from './lib.mjs';
+import { COINS, fetchKlines, closedOnly, simulate, simulateV2, simulateWeekday, RULES_V2, fmtTW, dirText, px, lightsAt, V3_MIN_LIGHTS, fetchFunding, applyCosts, volFilterAt, V4_VOL_PCT } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = join(ROOT, 'data');
@@ -33,7 +34,7 @@ function readCsv(file) {
 }
 const writeCsv = (file, head, rows) => writeFileSync(file, '﻿' + [head.join(','), ...rows.map((r) => head.map((h) => csvEsc(r[h])).join(','))].join('\r\n') + '\r\n', 'utf8');
 
-const result = { runAt: fmtTW(Date.now() / 1000), directions: {}, trades: [], tradesV2: [], tradesV3: [], tradesV3b: [], tradesV3c: [], lightsNow: {}, errors: [] };
+const result = { runAt: fmtTW(Date.now() / 1000), directions: {}, trades: [], tradesV2: [], tradesV3: [], tradesV3b: [], tradesV3c: [], tradesV4: [], lightsNow: {}, errors: [] };
 // v3 燈號：之前算過的沿用（15 分 K 只抓得到最近約 15 天）
 const oldV3 = new Map([...readCsv(join(DATA, 'trades_v3b.csv')), ...readCsv(join(DATA, 'trades_v3.csv'))].map((r) => [r['進場時間'] + '|' + r['幣種'], r['紅綠燈(D/4h/1h/30m/15m)']]));
 for (const c of COINS) {
@@ -68,6 +69,9 @@ for (const c of COINS) {
       for (const t of result.tradesV3b.filter((x) => x.coin === c)) {
         const v = vf(t.entryTime);
         result.tradesV3c.push({ ...t, vol: v ? Math.round(v.rank * 100) : '', take: t.take && (v == null || v.ok), volSkip: t.take && v != null && !v.ok });
+        // v4：不看燈，只看波動（門檻 60%）
+        const ok4 = v == null || v.rank <= V4_VOL_PCT;
+        result.tradesV4.push({ ...t, vol: v ? Math.round(v.rank * 100) : '', take: ok4, volSkip: !ok4 });
       }
     } catch (e) { result.errors.push(`${c} v3 燈號: ${e.message}`); }
   } catch (e) { result.errors.push(`${c}: ${e.message}`); }
@@ -120,6 +124,9 @@ const HEAD3c = [...HEAD3.slice(0, -1), 'ATR%百分位', '備註'];
 const v3cRaw = [...result.tradesV3c].sort((a, b) => a.entryTime - b.entryTime);
 const rowsV3c = v3rows(v3cRaw).map((r, k) => ({ ...r, 'v3': v3cRaw[k].volSkip ? r['v3'].replace(/^跳過（v2 這筆/, '跳過・波動太大（這筆').replace(/^進場$/, '跳過・波動太大') : r['v3'].replace('v2 這筆', '這筆'), 'ATR%百分位': v3cRaw[k].vol }));
 if (rowsV3c.length) writeCsv(join(DATA, 'trades_v3c.csv'), HEAD3c, rowsV3c);
+const v4Raw = [...result.tradesV4].sort((a, b) => a.entryTime - b.entryTime);
+const rowsV4 = v3rows(v4Raw).map((r, k) => ({ ...r, 'v3': v4Raw[k].volSkip ? r['v3'].replace(/^跳過（v2 這筆/, '跳過・波動太大（這筆') : '進場', 'ATR%百分位': v4Raw[k].vol }));
+if (rowsV4.length) writeCsv(join(DATA, 'trades_v4.csv'), HEAD3c, rowsV4);
 const rowsGold = writeTrades(join(DATA, 'trades_gold.csv'), result.gold.trades);
 const rowsGoldV2 = writeTrades(join(DATA, 'trades_gold_v2.csv'), result.gold.tradesV2);
 
@@ -140,6 +147,7 @@ result.stats = statsOf(rows);
 result.statsV2 = statsOf(rowsV2);
 result.statsV3 = { ...statsOf(rowsV3), skipped: rowsV3.filter((r) => r['狀態'] === '跳過').length };
 result.statsV3c = { ...statsOf(rowsV3c), skipped: rowsV3c.filter((r) => r['狀態'] === '跳過').length };
+result.statsV4 = { ...statsOf(rowsV4), skipped: rowsV4.filter((r) => r['狀態'] === '跳過').length };
 result.statsV3b = { ...statsOf(rowsV3b), skipped: rowsV3b.filter((r) => r['狀態'] === '跳過').length };
 result.statsGold = statsOf(rowsGold);
 result.statsGoldV2 = statsOf(rowsGoldV2);
@@ -153,5 +161,6 @@ console.log('v2 ' + line(result.statsV2));
 console.log('v3 ' + line(result.statsV3) + `｜跳過 ${result.statsV3.skipped}`);
 console.log('v3b ' + line(result.statsV3b) + `｜跳過 ${result.statsV3b.skipped}`);
 console.log('v3c ' + line(result.statsV3c) + `｜跳過 ${result.statsV3c.skipped}`);
+console.log('v4 ' + line(result.statsV4) + `｜跳過 ${result.statsV4.skipped}`);
 console.log(`黃金（實驗）今日 ${result.gold.direction ?? '失敗'}｜v1 ${line(result.statsGold)}｜v2 ${line(result.statsGoldV2)}`);
 if (result.errors.length) { console.error('錯誤：' + result.errors.join('；')); process.exitCode = 1; }
