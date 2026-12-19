@@ -24,7 +24,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 const trades = readCsv(join(ROOT, 'data', 'trades.csv'));
 const tradesV2 = readCsv(join(ROOT, 'data', 'trades_v2.csv'));
-function summary(T) { const c = T.filter((t) => t['R(扣手續費)'] !== '').map((t) => +t['R(扣手續費)']); const s = c.reduce((a, b) => a + b, 0);
+function summary(T) { const c = T.filter((t) => t['R(扣全部成本)'] !== '').map((t) => +t['R(扣全部成本)']); const s = c.reduce((a, b) => a + b, 0);
   return { n: c.length, total: s, avg: c.length ? s / c.length : null, win: c.length ? c.filter((x) => x > 0).length / c.length : null, open: T.filter((t) => t['狀態'] === '持倉中').length }; }
 const tradesV3 = readCsv(join(ROOT, 'data', 'trades_v3.csv'));
 const S1 = summary(trades), S2 = summary(tradesV2), S3 = summary(tradesV3);
@@ -35,8 +35,8 @@ const dirs = readCsv(join(ROOT, 'data', 'directions.csv'));
 const latest = existsSync(join(ROOT, 'data', 'latest.json')) ? JSON.parse(readFileSync(join(ROOT, 'data', 'latest.json'), 'utf8')) : null;
 const v2 = existsSync(join(ROOT, 'research', 'v2_summary.json')) ? JSON.parse(readFileSync(join(ROOT, 'research', 'v2_summary.json'), 'utf8')) : null;
 
-const closed = trades.filter((t) => t['R(扣手續費)'] !== '');
-const rs = closed.map((t) => +t['R(扣手續費)']);
+const closed = trades.filter((t) => t['R(扣全部成本)'] !== '');
+const rs = closed.map((t) => +t['R(扣全部成本)']);
 const total = rs.reduce((a, b) => a + b, 0);
 const avg = rs.length ? total / rs.length : null;
 const win = rs.length ? rs.filter((x) => x > 0).length / rs.length : null;
@@ -44,7 +44,7 @@ const open = trades.filter((t) => t['狀態'] === '持倉中');
 const today = latest?.directions || (dirs.length ? Object.fromEntries(COINS.map((c) => [c, dirs[dirs.length - 1][c]])) : {});
 
 // 累計 R 曲線（依出場時間）
-const curve = [...closed].sort((a, b) => a['出場時間'].localeCompare(b['出場時間'])).reduce((acc, t) => { const last = acc.length ? acc[acc.length - 1].y : 0; acc.push({ x: t['出場時間'], y: +(last + +t['R(扣手續費)']).toFixed(2) }); return acc; }, []);
+const curve = [...closed].sort((a, b) => a['出場時間'].localeCompare(b['出場時間'])).reduce((acc, t) => { const last = acc.length ? acc[acc.length - 1].y : 0; acc.push({ x: t['出場時間'], y: +(last + +t['R(扣全部成本)']).toFixed(2) }); return acc; }, []);
 function curveSvg(pts) {
   if (pts.length < 2) return `<div class="empty">累積到 2 筆已結束的交易後，這裡會畫出累計 R 曲線。</div>`;
   const W = 640, H = 180, P = 28; const ys = [0, ...pts.map((p) => p.y)]; const lo = Math.min(...ys), hi = Math.max(...ys); const span = hi - lo || 1;
@@ -91,7 +91,7 @@ ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${es
 <section class="card"><h2>樣本進度：${closed.length} / 50 筆</h2><div class="bar"><i style="width:${(progress * 100).toFixed(0)}%"></i></div><p class="note">勝率約 38% 的策略，連虧 5～6 筆很正常；50 筆前不要因為短期表現改規則。</p></section>
 <section class="card"><h2>累計 R</h2>${curveSvg(curve)}</section>
 <section class="card"><h2>持倉中</h2>${open.length ? `<div class="scroll"><table><tr><th>幣種</th><th>方向</th><th>進場時間</th><th>進場價</th><th>初始停損</th><th>目前停損</th></tr>${open.map((t) => `<tr><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場時間'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td></tr>`).join('')}</table></div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
-<section class="card"><h2>交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣手續費)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
+<section class="card"><h2>交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
 <section class="card"><h2>最近 14 天方向</h2><div class="scroll"><table><tr><th>日期</th>${COINS.map((c) => `<th>${c}</th>`).join('')}</tr>${[...days].reverse().map((d) => { const r = dmap.get(d); return `<tr><td>${d}</td>${COINS.map((c) => `<td>${chip(r?.[c])}</td>`).join('')}</tr>`; }).join('')}</table></div><p class="note">「沒記到」代表那天自動更新沒有跑到；交易會在下次執行時自動補上，只有方向會缺。</p></section>
 <section class="card"><h2>v1 vs v2 vs v3 候選版（並行觀察，都從 2026-12-08 起算）</h2>
 <div class="scroll"><table><tr><th></th><th>進場</th><th>初始停損</th><th>已結束</th><th>累計 R</th><th>平均每筆</th><th>勝率</th><th>持倉中</th><th>回測平均</th></tr>
@@ -100,16 +100,17 @@ ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${es
 <tr><td><b>v3</b></td><td>同 v2，紅綠燈同向少於 3 燈不做</td><td>1.5×ATR</td><td>${S3.n}</td><td class="${S3.total >= 0 ? 'pos' : 'neg'}">${fmtR(S3.total)}</td><td>${fmtR(S3.avg)}</td><td>${S3.win == null ? '—' : Math.round(S3.win * 100) + '%'}</td><td>${S3.open}</td><td>+0.26R</td></tr></table></div>
 <p class="note">v3（2026-12-19 加入）＝ v2 的每一筆，進場當下自有紅綠燈（D/4h/1h/30m/15m，跟付費紅綠燈逐根 100% 吻合）跟方向同色的少於 3 個就整筆不做。回測 2023～2026 Binance：原 5 幣平均 +0.26R、回撤 33R（v2 +0.20R、48R）；沒參與設計的 8 個幣 +0.13R、回撤 80R（v2 +0.10R、114R）。代價是交易變少、每年總 R 略降。目前已跳過 ${skipped3.length} 筆${skipped3.length ? '：' + skipped3.map((t) => esc(t['進場時間'].slice(5) + ' ' + t['幣種'] + ' ' + t['v3'])).join('；') : ''}。</p>
 <p class="note">v2 停損只有 v1 的一半寬，所以同樣 1R 的部位是 v1 的兩倍大。比較時看累計 R 和回撤，不要只看勝率；v2 勝率約 31%，回測裡出現過連虧 20 筆以上。</p>
-${tradesV2.length ? `<div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...tradesV2].reverse().map((t) => { const r = t['R(扣手續費)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : ''}
+${tradesV2.length ? `<div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...tradesV2].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : ''}
 </section>
 <section class="card"><h2>黃金（實驗觀察，2026-12-13 起；不算進上面的 v1/v2 比較）</h2>
 <div class="chips"><div class="coin"><b>今日方向</b>${chip(latest?.gold?.direction)}</div></div>
 <div class="scroll"><table><tr><th></th><th>已結束</th><th>累計 R</th><th>平均每筆</th><th>勝率</th><th>持倉中</th></tr>
 ${[['v1（20:00 進、3×ATR）', G1], ['v2（08:00 進、1.5×ATR）', G2]].map(([k, g]) => `<tr><td><b>${k}</b></td><td>${g.n}</td><td class="${g.total >= 0 ? 'pos' : 'neg'}">${fmtR(g.total)}</td><td>${fmtR(g.avg)}</td><td>${g.win == null ? '—' : Math.round(g.win * 100) + '%'}</td><td>${g.open}</td></tr>`).join('')}</table></div>
-${goldT.length || goldT2.length ? `<div class="scroll"><table><tr><th>版本</th><th>進場時間</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...goldT.map((t) => ['v1', t]), ...goldT2.map((t) => ['v2', t])].sort((a, b) => b[1]['進場時間'].localeCompare(a[1]['進場時間'])).map(([v, t]) => { const r = t['R(扣手續費)']; return `<tr><td>${v}</td><td>${esc(t['進場時間'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有黃金交易。</div>'}
+${goldT.length || goldT2.length ? `<div class="scroll"><table><tr><th>版本</th><th>進場時間</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...goldT.map((t) => ['v1', t]), ...goldT2.map((t) => ['v2', t])].sort((a, b) => b[1]['進場時間'].localeCompare(a[1]['進場時間'])).map(([v, t]) => { const r = t['R(扣全部成本)']; return `<tr><td>${v}</td><td>${esc(t['進場時間'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有黃金交易。</div>'}
 ${latest?.gold?.preOpen?.length ? `<p class="note">開始觀察前就已持有、不計分的部位（照「一次一筆」規則，它出場前不會有新進場）：${latest.gold.preOpen.map((p) => `${esc(p.ver)} ${esc(p.entryTime)} ${esc(p.dir)} @${esc(p.entry)}，目前停損 ${esc(p.stop)}`).join('；')}</p>` : ''}
 <p class="note">BingX 黃金永續（NCCOGOLD2USD），方向和停損規則跟幣一樣；黃金週末休市，所以日 K 和 ATR 只用週一～週五，週末不進場（但週末報價打到停損一樣算出場）。研究結果：近 2 年回測為正（v2 約 +0.23R），但拉長到 2020 年起約 0～−0.10R，多半是黃金這兩年大漲造成的；這裡只是觀察，樣本要到約 50 筆才有意義。</p></section>
 ${v2 ? `<section class="card"><h2>v2 研究進度</h2><p>${esc(v2.結論)}</p><p class="note">更新：${esc(v2.日期)}</p></section>` : ''}
+<p class="note">R 已扣：來回手續費 0.1%、BingX 實際資金費率（持倉期間每次結算，多單付／空單收）、滑價（進場 0.02%、停損出場 0.05%）。交易表的「資金費」「滑價」欄是各自佔幾 R（正數代表收到）。</p>
 <p class="note">研究與紀錄用途，不是投資建議。資料夾：D:\\Projects\\趨勢指標</p>
 </main></body></html>`;
 writeFileSync(join(ROOT, '儀表板.html'), html, 'utf8');

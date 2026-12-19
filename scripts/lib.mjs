@@ -186,6 +186,31 @@ export function lightFilter(B15, minLights = V3_MIN_LIGHTS) {
   return (closeT, d) => { const l = at(closeT); if (!l) return false; return l.filter((v) => (d > 0 ? v === 1 : v === 0)).length >= minLights; };
 }
 
+// ── 實盤成本（2026-12-19 使用者要求）：資金費率 + 滑價（手續費已在各模擬裡扣）────────────
+// 滑價：進場是 K 棒收盤市價單 0.02%；出場是停損觸發後市價單 0.05%（跳空時模擬已用開盤價）
+export const COSTS = { slipEntryPct: 0.02, slipStopPct: 0.05 };
+// BingX 歷史資金費率（含標記價格），回傳 [{t 秒, rate, mark}] 由舊到新
+export async function fetchFunding(sym) {
+  const url = `${BASE}/openApi/swap/v2/quote/fundingRate?symbol=${sym}-USDT&limit=1000&timestamp=${Date.now()}`;
+  for (let k = 0; k < 5; k++) {
+    const res = await fetch(url).catch(() => null);
+    if (res && res.ok) { const j = await res.json(); if (+j.code === 0) return (j.data || []).map((x) => ({ t: Math.floor(+x.fundingTime / 1000), rate: +x.fundingRate, mark: +x.markPrice })).sort((a, b) => a.t - b.t); }
+    await sleep(3000 * (k + 1));
+  }
+  throw new Error(`BingX 資金費率讀取失敗 (${sym})`);
+}
+// 把資金費率與滑價換算成 R，從 t.r 扣掉（原本只扣手續費的值留在 t.rFeeOnly）
+// 資金費：持倉期間（進場後～出場那根 K 棒開始前）每次結算，費率 > 0 時多單付、空單收
+export function applyCosts(t, funding, barSec = 4 * 3600) {
+  const risk = Math.abs(t.entry - t.initStop); if (!(risk > 0)) return t;
+  const until = t.exitTime ? t.exitTime - barSec : Infinity;
+  const fund = funding.filter((f) => f.t > t.entryTime && f.t <= until).reduce((a, f) => a + t.dir * f.rate * (f.mark || t.entry), 0) / risk;
+  const slip = (t.entry * COSTS.slipEntryPct / 100 + (t.exitPrice != null ? t.exitPrice * COSTS.slipStopPct / 100 : 0)) / risk;
+  t.fundingR = fund; t.slipR = slip; t.rFeeOnly = t.r;
+  if (t.r != null) t.r = t.r - fund - slip;
+  return t;
+}
+
 export const fmtTW = (sec) => new Date(sec * 1000 + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 export const dirText = (d) => (d > 0 ? '只做多' : d < 0 ? '只做空' : '觀望');
 export const px = (v) => (v == null ? '' : +(+v).toPrecision(8));

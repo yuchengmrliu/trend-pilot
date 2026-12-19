@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COINS, fetchKlines, closedOnly, simulate, simulateV2, simulateWeekday, fmtTW, dirText, px, lightsAt, V3_MIN_LIGHTS } from './lib.mjs';
+import { COINS, fetchKlines, closedOnly, simulate, simulateV2, simulateWeekday, fmtTW, dirText, px, lightsAt, V3_MIN_LIGHTS, fetchFunding, applyCosts } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = join(ROOT, 'data');
@@ -40,8 +40,9 @@ for (const c of COINS) {
     if (B.length < 400) throw new Error(`K 線太少（${B.length} 根）`);
     const { trades, today } = simulate(B, START);
     result.directions[c] = dirText(today);
-    for (const t of trades) result.trades.push({ coin: c, ...t });
-    const v2t = simulateV2(B, START).trades;
+    const fund = await fetchFunding(c);
+    for (const t of trades) result.trades.push({ coin: c, ...applyCosts(t, fund) });
+    const v2t = simulateV2(B, START).trades.map((t) => applyCosts(t, fund));
     for (const t of v2t) result.tradesV2.push({ coin: c, ...t });
     // v3：v2 的每一筆，進場當下同向燈 < V3_MIN_LIGHTS 個就不做（等 v2 那筆結束前也不另外進場）
     try {
@@ -65,22 +66,23 @@ try {
   const B = closedOnly(await fetchKlines(GOLD.sym, '4h', 1500));
   if (B.length < 400) throw new Error(`K 線太少（${B.length} 根）`);
   // 黃金週末休市：用只算週一～週五的版本（見 lib.mjs simulateWeekday）
-  const g1 = simulateWeekday(B, GOLD.start, 'v1');
+  const gFund = await fetchFunding(GOLD.sym);
+  const g1 = simulateWeekday(B, GOLD.start, 'v1'); g1.trades.forEach((t) => applyCosts(t, gFund));
   result.gold.direction = g1.weekend ? '週末休市' : dirText(g1.today);
   result.gold.trades = g1.trades.map((t) => ({ coin: '黃金', ...t }));
-  result.gold.tradesV2 = simulateWeekday(B, GOLD.start, 'v2').trades.map((t) => ({ coin: '黃金', ...t }));
+  result.gold.tradesV2 = simulateWeekday(B, GOLD.start, 'v2').trades.map((t) => ({ coin: '黃金', ...applyCosts(t, gFund) }));
   // 開始觀察前就已經拿著、還沒出場的部位：不計分，但它會擋住新進場（一次一筆），所以列出來說明
   result.gold.preOpen = ['v1', 'v2'].flatMap((v) => simulateWeekday(B, 0, v).trades.filter((t) => t.entryTime < GOLD.start && t.status === '持倉中')
     .map((t) => ({ ver: v, entryTime: fmtTW(t.entryTime), dir: t.dir > 0 ? '多' : '空', entry: px(t.entry), stop: px(t.stop) })));
 } catch (e) { result.errors.push(`黃金: ${e.message}`); }
 
 // 交易紀錄（保留使用者在「備註」欄寫的字）
-const HEAD = ['進場時間', '幣種', '方向', '進場價', '初始停損', '目前停損', '狀態', '出場時間', '出場價', 'R(扣手續費)', '備註'];
+const HEAD = ['進場時間', '幣種', '方向', '進場價', '初始停損', '目前停損', '狀態', '出場時間', '出場價', 'R(扣全部成本)', '資金費(R)', '滑價(R)', '備註'];
 function writeTrades(file, list) {
   const old = readCsv(file); const notes = new Map(old.map((r) => [r['進場時間'] + '|' + r['幣種'], r['備註'] || '']));
   const rows = [...list].sort((a, b) => a.entryTime - b.entryTime).map((t) => {
     const key = fmtTW(t.entryTime) + '|' + t.coin;
-    return { '進場時間': fmtTW(t.entryTime), '幣種': t.coin, '方向': t.dir > 0 ? '多' : '空', '進場價': px(t.entry), '初始停損': px(t.initStop), '目前停損': px(t.stop), '狀態': t.status, '出場時間': t.exitTime ? fmtTW(t.exitTime) : '', '出場價': px(t.exitPrice), 'R(扣手續費)': t.r == null ? '' : t.r.toFixed(2), '備註': notes.get(key) || '' };
+    return { '進場時間': fmtTW(t.entryTime), '幣種': t.coin, '方向': t.dir > 0 ? '多' : '空', '進場價': px(t.entry), '初始停損': px(t.initStop), '目前停損': px(t.stop), '狀態': t.status, '出場時間': t.exitTime ? fmtTW(t.exitTime) : '', '出場價': px(t.exitPrice), 'R(扣全部成本)': t.r == null ? '' : t.r.toFixed(2), '資金費(R)': t.fundingR == null ? '' : (-t.fundingR).toFixed(3), '滑價(R)': t.slipR == null || t.r == null ? '' : (-t.slipR).toFixed(3), '備註': notes.get(key) || '' };
   });
   // 程式這次沒算出、但表裡有的列（例如手動加的）保留在最後
   const keys = new Set(rows.map((r) => r['進場時間'] + '|' + r['幣種']));
@@ -94,7 +96,7 @@ const rowsV2 = writeTrades(join(DATA, 'trades_v2.csv'), result.tradesV2);
 const HEAD3 = [...HEAD.slice(0, -1), '紅綠燈(D/4h/1h/30m/15m)', '同向燈數', 'v3', '備註'];
 const rowsV3 = [...result.tradesV3].sort((a, b) => a.entryTime - b.entryTime).map((t) => ({
   '進場時間': fmtTW(t.entryTime), '幣種': t.coin, '方向': t.dir > 0 ? '多' : '空', '進場價': px(t.entry), '初始停損': px(t.initStop), '目前停損': t.take ? px(t.stop) : '', '狀態': t.take ? t.status : '跳過',
-  '出場時間': t.take && t.exitTime ? fmtTW(t.exitTime) : '', '出場價': t.take ? px(t.exitPrice) : '', 'R(扣手續費)': t.take && t.r != null ? t.r.toFixed(2) : '',
+  '出場時間': t.take && t.exitTime ? fmtTW(t.exitTime) : '', '出場價': t.take ? px(t.exitPrice) : '', 'R(扣全部成本)': t.take && t.r != null ? t.r.toFixed(2) : '', '資金費(R)': t.take && t.fundingR != null ? (-t.fundingR).toFixed(3) : '', '滑價(R)': t.take && t.r != null ? (-t.slipR).toFixed(3) : '',
   '紅綠燈(D/4h/1h/30m/15m)': t.lights, '同向燈數': t.aligned ?? '', 'v3': t.take ? '進場' : `跳過（v2 這筆 ${t.r == null ? '持倉中' : (t.r >= 0 ? '+' : '') + t.r.toFixed(2) + 'R'}）`, '備註': '' }));
 if (rowsV3.length) writeCsv(join(DATA, 'trades_v3.csv'), HEAD3, rowsV3);
 const rowsGold = writeTrades(join(DATA, 'trades_gold.csv'), result.gold.trades);
@@ -109,7 +111,7 @@ writeCsv(DIRS, DH, drows.sort((a, b) => a['日期'].localeCompare(b['日期'])))
 
 // 統計
 function statsOf(rs) {
-  const closed = rs.filter((r) => r['R(扣手續費)'] !== '').map((r) => +r['R(扣手續費)']);
+  const closed = rs.filter((r) => r['R(扣全部成本)'] !== '').map((r) => +r['R(扣全部成本)']);
   const sum = closed.reduce((a, b) => a + b, 0);
   return { closed: closed.length, totalR: +sum.toFixed(2), avgR: closed.length ? +(sum / closed.length).toFixed(3) : null, winRate: closed.length ? +(closed.filter((x) => x > 0).length / closed.length).toFixed(3) : null, open: rs.filter((r) => r['狀態'] === '持倉中').length };
 }
