@@ -215,6 +215,14 @@ export function applyCosts(t, funding, barSec = 4 * 3600) {
 export const VOL_FILTER = { days: 360, pct: 0.67 };
 // v4（2026-12-19 自動研究第 9 節）：v2 不看燈 + 移動 4ATR + 波動百分位 > 60% 不做
 export const V4_VOL_PCT = 0.6;
+// v5（2026-12-20 自動研究第 12 節）：v4 + 只做跟「上一根已收完週 K」（週一 00:00 UTC 起算）顏色相反的方向（回檔後順勢）
+// B4 = 4H K 棒；回傳 entryTime → 1（上週綠）/ -1（上週紅）/ 0（平）/ null（資料不足）
+export function weekColorAt(B4) {
+  const wk = (t) => Math.floor((t / 86400 - 4) / 7), W = new Map();
+  for (const b of B4) { const k = wk(b[0]); const w = W.get(k); if (!w) W.set(k, { o: b[1], c: b[4], first: b[0], last: b[0] }); else { w.c = b[4]; w.last = b[0]; } }
+  // 週 K 要完整：第一根是週一 00:00、最後一根是週日 20:00 開盤的 4H
+  return (entryTime) => { const k = wk(entryTime) - 1, w = W.get(k), s0 = (k * 7 + 4) * 86400; if (!w || w.first !== s0 || w.last !== s0 + 7 * 86400 - 14400) return null; return Math.sign(w.c - w.o); };
+}
 // B4 需要約 360 天以上的 4H K 棒；回傳 entryTime → { rank, ok }（資料不足回傳 null）
 export function volFilterAt(B4, cfg = VOL_FILTER) {
   const atr = atrRMA(B4), pct = B4.map((b, i) => atr[i] / b[4] * 100), pos = new Map(B4.map((b, i) => [b[0], i])), N = cfg.days * 6;
