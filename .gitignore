@@ -13,6 +13,7 @@
 /data/*
 !/data/trades.csv
 !/data/trades_v2.csv
+!/data/trades_v3.csv
 !/data/directions.csv
 !/data/latest.json
 !/data/trades_gold.csv

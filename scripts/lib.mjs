@@ -134,13 +134,15 @@ export function dayDirectionFn(B) {
   };
 }
 
-export function simulateV2(B, startSec = 0, R = RULES_V2) {
+// filter（選用）：(closeT, d) => true/false，回傳 false 就不進場（v3 用來擋紅綠燈 0～1 燈同向）
+export function simulateV2(B, startSec = 0, R = RULES_V2, filter = null) {
   const H4 = 4 * 3600; const n = B.length; const atr = atrRMA(B); const dirFor = dayDirectionFn(B);
   const trades = []; let busyUntil = -1;
   for (let i = 1; i < n; i++) {
     const closeT = B[i][0] + H4;
     if (new Date(closeT * 1000).getUTCHours() !== R.entryCloseHourUTC || i <= busyUntil) continue;
     const d = dirFor(Math.floor(closeT / 86400)); if (!d) continue;
+    if (filter && !filter(closeT, d)) continue;
     const ent = B[i][4]; const risk = R.stopK * atr[i];
     let stop = ent - d * risk, best = ent, ex = null;
     for (let j = i + 1; j < n; j++) {
@@ -160,6 +162,27 @@ export function simulateV2(B, startSec = 0, R = RULES_V2) {
     });
   }
   return { trades };
+}
+
+// ── v3（2026-12-19）：v2 + 自有紅綠燈過濾 ──────────────────────────────────────
+// 紅綠燈 5 燈（D/4h/1h/30m/15m），跟付費「紅綠燈指標」逐根比對 100% 吻合：
+//   燈(第 i 根大 K) = 前一根收盤 > 前前一根高 → 綠；< 前前一根低 → 紅；都沒有 → 前前一根陰線綠、陽線紅
+// v3 = v2 規則，但進場當下「跟方向同色的燈」少於 2 個就不進場。
+export const V3_MIN_LIGHTS = 2;
+export const LIGHT_TFS_MIN = [1440, 240, 60, 30, 15];
+// B15：15 分 K [[tSec,o,h,l,c]...]；回傳 (tSec) => 該時間點 5 燈 [1/0...]（資料不足回 null）
+export function lightsAt(B15) {
+  const tables = LIGHT_TFS_MIN.map((min) => {
+    const sec = min * 60; const A = [];
+    for (const b of B15) { const k = Math.floor(b[0] / sec); const a = A[A.length - 1]; if (!a || a.k !== k) A.push({ k, o: b[1], h: b[2], l: b[3], c: b[4] }); else { a.h = Math.max(a.h, b[2]); a.l = Math.min(a.l, b[3]); a.c = b[4]; } }
+    const m = new Map(); for (let i = 2; i < A.length; i++) { const p = A[i - 1], pp = A[i - 2]; if (p.k !== A[i].k - 1 || pp.k !== A[i].k - 2) continue; m.set(A[i].k, p.c > pp.h ? 1 : p.c < pp.l ? 0 : pp.c > pp.o ? 0 : 1); }
+    return { sec, m };
+  });
+  return (t) => { const v = tables.map(({ sec, m }) => m.get(Math.floor(t / sec))); return v.some((x) => x == null) ? null : v; };
+}
+export function lightFilter(B15, minLights = V3_MIN_LIGHTS) {
+  const at = lightsAt(B15);
+  return (closeT, d) => { const l = at(closeT); if (!l) return false; return l.filter((v) => (d > 0 ? v === 1 : v === 0)).length >= minLights; };
 }
 
 export const fmtTW = (sec) => new Date(sec * 1000 + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');

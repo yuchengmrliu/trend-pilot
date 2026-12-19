@@ -26,7 +26,9 @@ const trades = readCsv(join(ROOT, 'data', 'trades.csv'));
 const tradesV2 = readCsv(join(ROOT, 'data', 'trades_v2.csv'));
 function summary(T) { const c = T.filter((t) => t['R(扣手續費)'] !== '').map((t) => +t['R(扣手續費)']); const s = c.reduce((a, b) => a + b, 0);
   return { n: c.length, total: s, avg: c.length ? s / c.length : null, win: c.length ? c.filter((x) => x > 0).length / c.length : null, open: T.filter((t) => t['狀態'] === '持倉中').length }; }
-const S1 = summary(trades), S2 = summary(tradesV2);
+const tradesV3 = readCsv(join(ROOT, 'data', 'trades_v3.csv'));
+const S1 = summary(trades), S2 = summary(tradesV2), S3 = summary(tradesV3);
+const skipped3 = tradesV3.filter((t) => t['狀態'] === '跳過');
 const goldT = readCsv(join(ROOT, 'data', 'trades_gold.csv')), goldT2 = readCsv(join(ROOT, 'data', 'trades_gold_v2.csv'));
 const G1 = summary(goldT), G2 = summary(goldT2);
 const dirs = readCsv(join(ROOT, 'data', 'directions.csv'));
@@ -91,10 +93,12 @@ ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${es
 <section class="card"><h2>持倉中</h2>${open.length ? `<div class="scroll"><table><tr><th>幣種</th><th>方向</th><th>進場時間</th><th>進場價</th><th>初始停損</th><th>目前停損</th></tr>${open.map((t) => `<tr><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場時間'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td></tr>`).join('')}</table></div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
 <section class="card"><h2>交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣手續費)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
 <section class="card"><h2>最近 14 天方向</h2><div class="scroll"><table><tr><th>日期</th>${COINS.map((c) => `<th>${c}</th>`).join('')}</tr>${[...days].reverse().map((d) => { const r = dmap.get(d); return `<tr><td>${d}</td>${COINS.map((c) => `<td>${chip(r?.[c])}</td>`).join('')}</tr>`; }).join('')}</table></div><p class="note">「沒記到」代表那天自動更新沒有跑到；交易會在下次執行時自動補上，只有方向會缺。</p></section>
-<section class="card"><h2>v1 vs v2 候選版（並行觀察，都從 2026-12-08 起算）</h2>
+<section class="card"><h2>v1 vs v2 vs v3 候選版（並行觀察，都從 2026-12-08 起算）</h2>
 <div class="scroll"><table><tr><th></th><th>進場</th><th>初始停損</th><th>已結束</th><th>累計 R</th><th>平均每筆</th><th>勝率</th><th>持倉中</th><th>回測平均</th></tr>
 <tr><td><b>v1</b></td><td>台灣 20:00</td><td>3×ATR</td><td>${S1.n}</td><td class="${S1.total >= 0 ? 'pos' : 'neg'}">${fmtR(S1.total)}</td><td>${fmtR(S1.avg)}</td><td>${S1.win == null ? '—' : Math.round(S1.win * 100) + '%'}</td><td>${S1.open}</td><td>+0.10～0.16R</td></tr>
-<tr><td><b>v2</b></td><td>台灣 08:00</td><td>1.5×ATR</td><td>${S2.n}</td><td class="${S2.total >= 0 ? 'pos' : 'neg'}">${fmtR(S2.total)}</td><td>${fmtR(S2.avg)}</td><td>${S2.win == null ? '—' : Math.round(S2.win * 100) + '%'}</td><td>${S2.open}</td><td>+0.19～0.23R</td></tr></table></div>
+<tr><td><b>v2</b></td><td>台灣 08:00</td><td>1.5×ATR</td><td>${S2.n}</td><td class="${S2.total >= 0 ? 'pos' : 'neg'}">${fmtR(S2.total)}</td><td>${fmtR(S2.avg)}</td><td>${S2.win == null ? '—' : Math.round(S2.win * 100) + '%'}</td><td>${S2.open}</td><td>+0.19～0.23R</td></tr>
+<tr><td><b>v3</b></td><td>同 v2，紅綠燈 0～1 燈同向不做</td><td>1.5×ATR</td><td>${S3.n}</td><td class="${S3.total >= 0 ? 'pos' : 'neg'}">${fmtR(S3.total)}</td><td>${fmtR(S3.avg)}</td><td>${S3.win == null ? '—' : Math.round(S3.win * 100) + '%'}</td><td>${S3.open}</td><td>+0.24R</td></tr></table></div>
+<p class="note">v3（2026-12-19 加入）＝ v2 的每一筆，進場當下自有紅綠燈（D/4h/1h/30m/15m，跟付費紅綠燈逐根 100% 吻合）跟方向同色的少於 2 個就跳過。回測 2023～2026 Binance 5 幣：被跳過的 164 筆平均 −0.11R、5 個幣都是負的；v3 每年 80R、回撤 41R（v2 75R、48R）。目前已跳過 ${skipped3.length} 筆${skipped3.length ? '：' + skipped3.map((t) => esc(t['進場時間'].slice(5) + ' ' + t['幣種'] + ' ' + t['v3'])).join('；') : ''}。</p>
 <p class="note">v2 停損只有 v1 的一半寬，所以同樣 1R 的部位是 v1 的兩倍大。比較時看累計 R 和回撤，不要只看勝率；v2 勝率約 31%，回測裡出現過連虧 20 筆以上。</p>
 ${tradesV2.length ? `<div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...tradesV2].reverse().map((t) => { const r = t['R(扣手續費)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : ''}
 </section>
