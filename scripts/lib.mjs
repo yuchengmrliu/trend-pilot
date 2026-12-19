@@ -211,6 +211,18 @@ export function applyCosts(t, funding, barSec = 4 * 3600) {
   return t;
 }
 
+// ── v3c 波動過濾（2026-12-19 研究）：進場前那根 4H 的 ATR%（ATR÷收盤）高於該幣過去 360 天的第 67 百分位 → 整筆不做
+export const VOL_FILTER = { days: 360, pct: 0.67 };
+// B4 需要約 360 天以上的 4H K 棒；回傳 entryTime → { rank, ok }（資料不足回傳 null）
+export function volFilterAt(B4, cfg = VOL_FILTER) {
+  const atr = atrRMA(B4), pct = B4.map((b, i) => atr[i] / b[4] * 100), pos = new Map(B4.map((b, i) => [b[0], i])), N = cfg.days * 6;
+  return (entryTime) => {
+    const i = pos.get(entryTime - 4 * 3600); if (i == null || i < N / 2) return null;
+    const w = pct.slice(Math.max(0, i - N), i), rank = w.filter((v) => v < pct[i]).length / w.length;
+    return { rank, ok: rank <= cfg.pct };
+  };
+}
+
 export const fmtTW = (sec) => new Date(sec * 1000 + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 export const dirText = (d) => (d > 0 ? '只做多' : d < 0 ? '只做空' : '觀望');
 export const px = (v) => (v == null ? '' : +(+v).toPrecision(8));
