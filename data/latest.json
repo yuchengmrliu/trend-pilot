@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-19 15:00",
+  "runAt": "2026-12-19 16:10",
   "directions": {
     "BTC": "觀望",
     "ETH": "觀望",
@@ -123,10 +123,10 @@
       "entry": 433.44,
       "initStop": 457.1169910227629,
       "stop": 457.1169910227629,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null
+      "status": "已出場",
+      "exitTime": 1797667200,
+      "exitPrice": 457.1169910227629,
+      "r": -1.0183063802145849
     }
   ],
   "tradesV2": [
@@ -275,6 +275,195 @@
       "r": -1.0348773158612319
     }
   ],
+  "tradesV3": [
+    {
+      "coin": "BTC",
+      "entryTime": 1796774400,
+      "dir": -1,
+      "entry": 47305.1,
+      "initStop": 49669.48258156373,
+      "stop": 49669.48258156373,
+      "status": "已出場",
+      "exitTime": 1796832000,
+      "exitPrice": 49669.48258156373,
+      "r": -1.0200073796723357,
+      "lights": "0/0/0/0/0",
+      "aligned": 5,
+      "take": true
+    },
+    {
+      "coin": "BTC",
+      "entryTime": 1797206400,
+      "dir": -1,
+      "entry": 47573.9,
+      "initStop": 48901.53259212047,
+      "stop": 46063.6146225406,
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 46063.6146225406,
+      "r": 1.1017441769211103,
+      "lights": "0/0/0/0/0",
+      "aligned": 5,
+      "take": true
+    },
+    {
+      "coin": "BTC",
+      "entryTime": 1797552000,
+      "dir": -1,
+      "entry": 44819.4,
+      "initStop": 46512.62307320002,
+      "stop": 46512.62307320002,
+      "status": "已出場",
+      "exitTime": 1797652800,
+      "exitPrice": 46512.62307320002,
+      "r": -1.02646987317229,
+      "lights": "1/0/0/0/1",
+      "aligned": 3,
+      "take": true
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1796688000,
+      "dir": -1,
+      "entry": 1442.31,
+      "initStop": 1519.286026089881,
+      "stop": 1519.286026089881,
+      "status": "已出場",
+      "exitTime": 1796832000,
+      "exitPrice": 1519.286026089881,
+      "r": -1.0187371324977958,
+      "lights": "0/1/0/0/0",
+      "aligned": 4,
+      "take": true
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1796947200,
+      "dir": -1,
+      "entry": 1448.56,
+      "initStop": 1512.3219432507742,
+      "stop": 1418.3354154351025,
+      "status": "已出場",
+      "exitTime": 1797508800,
+      "exitPrice": 1418.3354154351025,
+      "r": 0.4513040710149306,
+      "lights": "0/0/1/0/1",
+      "aligned": 3,
+      "take": true
+    },
+    {
+      "coin": "SOL",
+      "entryTime": 1796688000,
+      "dir": -1,
+      "entry": 59.115,
+      "initStop": 62.38393966654784,
+      "stop": 62.38393966654784,
+      "status": "已出場",
+      "exitTime": 1796832000,
+      "exitPrice": 62.38393966654784,
+      "r": -1.018083845537116,
+      "lights": "0/0/1/0/0",
+      "aligned": 4,
+      "take": true
+    },
+    {
+      "coin": "SOL",
+      "entryTime": 1796947200,
+      "dir": -1,
+      "entry": 57.944,
+      "initStop": 60.49900105764254,
+      "stop": 57.40232943918382,
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 57.40232943918382,
+      "r": 0.18932538574465668,
+      "lights": "0/0/0/1/1",
+      "aligned": 3,
+      "take": true
+    },
+    {
+      "coin": "SOL",
+      "entryTime": 1797552000,
+      "dir": -1,
+      "entry": 56.077,
+      "initStop": 58.13929448986082,
+      "stop": 58.13929448986082,
+      "status": "已出場",
+      "exitTime": 1797638400,
+      "exitPrice": 58.13929448986082,
+      "r": -1.0271915578864708,
+      "lights": "1/0/0/0/1",
+      "aligned": 3,
+      "take": true
+    },
+    {
+      "coin": "XRP",
+      "entryTime": 1797033600,
+      "dir": -1,
+      "entry": 0.7741,
+      "initStop": 0.8008749334311676,
+      "stop": 0.765083143509806,
+      "status": "已出場",
+      "exitTime": 1797508800,
+      "exitPrice": 0.765083143509806,
+      "r": 0.30785348211543945,
+      "lights": "0/1/0/0/1",
+      "aligned": 3,
+      "take": true
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1796688000,
+      "dir": -1,
+      "entry": 450.06,
+      "initStop": 471.63514431527574,
+      "stop": 459.2109523372785,
+      "status": "已出場",
+      "exitTime": 1797148800,
+      "exitPrice": 459.2109523372785,
+      "r": -0.44500338894515573,
+      "lights": "0/1/0/0/0",
+      "aligned": 4,
+      "take": true
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1797206400,
+      "dir": -1,
+      "entry": 449.08,
+      "initStop": 459.0591593124936,
+      "stop": 442.0568162397911,
+      "status": "已出場",
+      "exitTime": 1797523200,
+      "exitPrice": 442.0568162397911,
+      "r": 0.6587833257635538,
+      "lights": "0/1/1/0/0",
+      "aligned": 3,
+      "take": true
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1797552000,
+      "dir": -1,
+      "entry": 435.59,
+      "initStop": 448.0792065012429,
+      "stop": 448.0792065012429,
+      "status": "已出場",
+      "exitTime": 1797638400,
+      "exitPrice": 448.0792065012429,
+      "r": -1.0348773158612319,
+      "lights": "1/0/0/0/1",
+      "aligned": 3,
+      "take": true
+    }
+  ],
+  "lightsNow": {
+    "BTC": null,
+    "ETH": null,
+    "SOL": null,
+    "XRP": null,
+    "BNB": null
+  },
   "errors": [],
   "gold": {
     "direction": "週末休市",
@@ -321,11 +510,11 @@
     "preOpen": []
   },
   "stats": {
-    "closed": 8,
-    "totalR": 0.03,
-    "avgR": 0.004,
-    "winRate": 0.625,
-    "open": 2
+    "closed": 9,
+    "totalR": -0.99,
+    "avgR": -0.11,
+    "winRate": 0.556,
+    "open": 1
   },
   "statsV2": {
     "closed": 12,
@@ -333,6 +522,14 @@
     "avgR": -0.324,
     "winRate": 0.417,
     "open": 0
+  },
+  "statsV3": {
+    "closed": 12,
+    "totalR": -3.89,
+    "avgR": -0.324,
+    "winRate": 0.417,
+    "open": 0,
+    "skipped": 0
   },
   "statsGold": {
     "closed": 0,
