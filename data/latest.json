@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-20 03:32",
+  "runAt": "2026-12-20 08:25",
   "directions": {
     "BTC": "觀望",
     "ETH": "觀望",
@@ -29,12 +29,12 @@
       "dir": -1,
       "entry": 44513,
       "initStop": 47709.10487742015,
-      "stop": 47497.54814511129,
+      "stop": 47328.93385981534,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.0054215926775178,
+      "fundingR": -0.006893887918279206,
       "slipR": 0.0027854530253043686,
       "rFeeOnly": null
     },
@@ -164,12 +164,12 @@
       "dir": -1,
       "entry": 455.38,
       "initStop": 479.0453645233373,
-      "stop": 478.1606956288132,
+      "stop": 474.47820184321137,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.002249790488014497,
+      "fundingR": -0.004169811620805073,
       "slipR": 0.0038484934347910228,
       "rFeeOnly": null
     }
@@ -1084,7 +1084,7 @@
         "exitTime": null,
         "exitPrice": null,
         "r": null,
-        "fundingR": -0.014652842612850766,
+        "fundingR": -0.01840271394825744,
         "slipR": 0.007483905634543894,
         "rFeeOnly": null
       }
@@ -1116,7 +1116,7 @@
         "exitTime": null,
         "exitPrice": null,
         "r": null,
-        "fundingR": -0.0365766318258237,
+        "fundingR": -0.04377414677305613,
         "slipR": 0.014526661380519217,
         "rFeeOnly": null
       }
