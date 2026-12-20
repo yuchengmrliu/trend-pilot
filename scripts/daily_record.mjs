@@ -10,6 +10,7 @@
 //   data/trades_v4.csv   ← v4 候選版（v2 不看燈 + 移動 4×ATR + 波動過濾 360 天第 60 百分位），2026-12-19 加入
 //   data/trades_v5.csv   ← v5 候選版（v4 + 只做跟上一根週 K 顏色相反的方向），2026-12-20 加入
 //   data/trades_v3c.csv  ← v3c 候選版（v3b + 波動過濾：4H ATR% 高於過去 360 天第 67 百分位不做），2026-12-19 加入
+//   data/prices.json     ← 5 幣 4H K 棒（給儀表板價格圖標進出場），2026-12-20 加入
 //   data/trades_gold.csv / trades_gold_v2.csv ← 黃金實驗（v1 / v2 規則），2026-12-13 起
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -38,10 +39,13 @@ const writeCsv = (file, head, rows) => writeFileSync(file, '﻿' + [head.join(',
 const result = { runAt: fmtTW(Date.now() / 1000), directions: {}, trades: [], tradesV2: [], tradesV3: [], tradesV3b: [], tradesV3c: [], tradesV4: [], tradesV5: [], lightsNow: {}, errors: [] };
 // v3 燈號：之前算過的沿用（15 分 K 只抓得到最近約 15 天）
 const oldV3 = new Map([...readCsv(join(DATA, 'trades_v3b.csv')), ...readCsv(join(DATA, 'trades_v3.csv'))].map((r) => [r['進場時間'] + '|' + r['幣種'], r['紅綠燈(D/4h/1h/30m/15m)']]));
+const prices = {};
 for (const c of COINS) {
   try {
     const B = closedOnly(await fetchKlines(c, '4h', 1500));
     if (B.length < 400) throw new Error(`K 線太少（${B.length} 根）`);
+    // 儀表板價格圖用：追蹤起點前 3 天起的 4H K 棒（最多最近 180 天），[開盤時間秒, 開, 高, 低, 收]
+    prices[c] = B.filter((x) => x[0] >= Math.max(START - 3 * 86400, Date.now() / 1000 - 180 * 86400)).map((x) => x.map((v) => +(+v).toPrecision(8)));
     const { trades, today } = simulate(B, START);
     result.directions[c] = dirText(today);
     const fund = await fetchFunding(c);
@@ -162,6 +166,7 @@ result.statsV3b = { ...statsOf(rowsV3b), skipped: rowsV3b.filter((r) => r['狀�
 result.statsGold = statsOf(rowsGold);
 result.statsGoldV2 = statsOf(rowsGoldV2);
 writeFileSync(join(DATA, 'latest.json'), JSON.stringify(result, null, 2), 'utf8');
+if (Object.keys(prices).length) writeFileSync(join(DATA, 'prices.json'), JSON.stringify({ updated: result.runAt, interval: '4h', bars: prices }), 'utf8');
 
 const line = (s) => `已結束 ${s.closed} 筆｜累計 ${s.totalR}R｜平均 ${s.avgR ?? '-'}R｜勝率 ${s.winRate ?? '-'}｜持倉中 ${s.open}`;
 console.log(`執行時間 ${result.runAt}`);

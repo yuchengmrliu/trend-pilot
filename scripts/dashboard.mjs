@@ -47,14 +47,147 @@ const win = rs.length ? rs.filter((x) => x > 0).length / rs.length : null;
 const open = trades.filter((t) => t['狀態'] === '持倉中');
 const today = latest?.directions || (dirs.length ? Object.fromEntries(COINS.map((c) => [c, dirs[dirs.length - 1][c]])) : {});
 
-// 累計 R 曲線（依出場時間）
-const curve = [...closed].sort((a, b) => a['出場時間'].localeCompare(b['出場時間'])).reduce((acc, t) => { const last = acc.length ? acc[acc.length - 1].y : 0; acc.push({ x: t['出場時間'], y: +(last + +t['R(扣全部成本)']).toFixed(2) }); return acc; }, []);
-function curveSvg(pts) {
-  if (pts.length < 2) return `<div class="empty">累積到 2 筆已結束的交易後，這裡會畫出累計 R 曲線。</div>`;
-  const W = 640, H = 180, P = 28; const ys = [0, ...pts.map((p) => p.y)]; const lo = Math.min(...ys), hi = Math.max(...ys); const span = hi - lo || 1;
-  const X = (i) => P + (i / (pts.length - 1)) * (W - 2 * P); const Y = (v) => H - P - ((v - lo) / span) * (H - 2 * P);
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="累計 R 曲線"><line x1="${P}" x2="${W - P}" y1="${Y(0)}" y2="${Y(0)}" class="zero"/><path d="${d}" class="line"/><text x="${W - P}" y="${Y(pts[pts.length - 1].y) - 6}" text-anchor="end" class="lbl">${pts[pts.length - 1].y}R</text><text x="${P}" y="${H - 6}" class="axis">${esc(pts[0].x.slice(0, 10))}</text><text x="${W - P}" y="${H - 6}" text-anchor="end" class="axis">${esc(pts[pts.length - 1].x.slice(0, 10))}</text></svg>`;
+// ── 圖表資料（2026-12-20 加入）：各版本累計 R 曲線、價格圖標進出場 ──────────────
+// 價格來自 data/prices.json（daily_record.mjs 產生）；交易來自各版 CSV。圖由頁面內的 JS 畫（不需外部套件）。
+const twSec = (s) => (s ? Date.parse(s.replace(' ', 'T') + ':00+08:00') / 1000 : null);
+const VERSIONS = [['v1', '20:00 進場・停損 3ATR', trades], ['v2', '08:00 進場・初始 1.5ATR', tradesV2], ['v3', 'v2＋紅綠燈≥3 燈', tradesV3], ['v3b', 'v3＋移動 4ATR', tradesV3b], ['v3c', 'v3b＋波動過濾', tradesV3c], ['v4', 'v2＋移動 4ATR＋波動過濾', tradesV4], ['v5', 'v4＋上週 K 反向', tradesV5]];
+const pricesJson = existsSync(join(ROOT, 'data', 'prices.json')) ? JSON.parse(readFileSync(join(ROOT, 'data', 'prices.json'), 'utf8')) : null;
+const VIZ = {
+  start: Date.parse('2026-12-08T00:00:00Z') / 1000, now: Math.floor(Date.now() / 1000), defaultVer: 'v1',
+  prices: pricesJson?.bars || {},
+  versions: VERSIONS.map(([key, desc, T]) => ({ key, desc, trades: T.map((t) => {
+    const r = t['R(扣全部成本)'];
+    return { c: t['幣種'], d: t['方向'] === '多' ? 1 : -1, e: twSec(t['進場時間']), ep: +t['進場價'], is: +t['初始停損'], cs: t['目前停損'] === '' || t['目前停損'] == null ? null : +t['目前停損'],
+      st: t['狀態'], x: twSec(t['出場時間']), xp: t['出場價'] === '' || t['出場價'] == null ? null : +t['出場價'], r: r === '' || r == null ? null : +r, why: t['狀態'] === '跳過' ? (t['v3'] || '') : '' };
+  }) })),
+};
+const vizJson = JSON.stringify(VIZ).replace(/</g, '\\u003c');
+// 這個函式不在 Node 執行：原始碼原封不動塞進網頁的 <script>，在瀏覽器裡畫圖
+function vizClient() {
+  const V = JSON.parse(document.getElementById('viz-data').textContent);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const tw = (s) => { const d = new Date((s + 8 * 3600) * 1000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+  const twFull = (s) => new Date((s + 8 * 3600) * 1000).toISOString().slice(5, 16).replace('T', ' ');
+  const fR = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2) + 'R';
+  const fP = (x) => (x == null ? '—' : String(+(+x).toPrecision(6)));
+  const nice = (lo, hi, n = 5) => { const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((m) => m >= raw); const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(10)); return out; };
+  const tip = (box) => { const t = document.createElement('div'); t.className = 'viz-tip'; t.hidden = true; box.appendChild(t); return t; };
+  const place = (t, box, x, y) => { const bw = box.clientWidth; t.hidden = false; const w = t.offsetWidth; t.style.left = Math.max(4, Math.min(bw - w - 4, x + 14)) + 'px'; t.style.top = Math.max(0, y - t.offsetHeight - 10) + 'px'; };
+  const svgPt = (svg, ev) => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: (ev.clientX - r.left) * vb.width / r.width, y: (ev.clientY - r.top) * vb.height / r.height, px: ev.clientX - r.left, py: ev.clientY - r.top }; };
+
+  // ── 1. 各版本累計 R ──────────────────────────────────────────────
+  (() => {
+    const box = document.getElementById('viz-cum'); if (!box) return;
+    const series = V.versions.map((v, i) => {
+      const closed = v.trades.filter((t) => t.st === '已出場' && t.r != null).sort((a, b) => a.x - b.x);
+      let y = 0; const pts = [{ t: V.start, y: 0 }];
+      for (const t of closed) { y += t.r; const q = pts[pts.length - 1]; if (q.t === t.x) q.y = +y.toFixed(2); else pts.push({ t: t.x, y: +y.toFixed(2) }); }
+      return { key: v.key, desc: v.desc, color: `var(--s${i + 1})`, pts, last: y, n: closed.length, on: true };
+    });
+    const legend = document.createElement('div'); legend.className = 'viz-legend'; box.appendChild(legend);
+    const svg = el('svg', { role: 'img', 'aria-label': '各版本累計 R 曲線' }, box);
+    const tp = tip(box);
+    let W = 760, H = 280; const L = 40, R = 92, T = 14, B = 28;
+    const draw = () => {
+      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 260 : 280; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.replaceChildren();
+      const on = series.filter((s) => s.on);
+      const ys = [0, ...on.flatMap((s) => s.pts.map((p) => p.y))]; let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 2) { hi += 1; lo -= 1; }
+      const t0 = V.start, t1 = V.now, X = (t) => L + (t - t0) / (t1 - t0) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+      for (const v of nice(lo, hi)) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: v === 0 ? 'viz-zero' : 'viz-grid' }, svg); el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', class: 'viz-ax' }, svg).textContent = (v > 0 ? '+' : '') + v + 'R'; }
+      const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 6)));
+      for (let t = t0; t <= t1; t += days * 86400) el('text', { x: X(t), y: H - 8, 'text-anchor': 'middle', class: 'viz-ax' }, svg).textContent = tw(t);
+      for (const s of on) {
+        let d = ''; s.pts.forEach((p, i) => { d += i ? `H${X(p.t).toFixed(1)}V${Y(p.y).toFixed(1)}` : `M${X(p.t).toFixed(1)},${Y(p.y).toFixed(1)}`; }); d += `H${X(t1).toFixed(1)}`;
+        el('path', { d, class: 'viz-line', stroke: s.color }, svg);
+      }
+      // 右端標籤（避免重疊）
+      const labs = on.map((s) => ({ s, y: Y(s.last) })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
+      const over = labs.length ? labs[labs.length - 1].y - (H - B) : 0; if (over > 0) labs.forEach((l) => (l.y -= over));
+      for (const l of labs) { el('line', { x1: W - R + 4, x2: W - R + 14, y1: l.y, y2: l.y, stroke: l.s.color, 'stroke-width': 3, 'stroke-linecap': 'round' }, svg); el('text', { x: W - R + 18, y: l.y + 4, class: 'viz-end' }, svg).textContent = `${l.s.key} ${fR(l.s.last)}`; }
+      const cross = el('line', { y1: T, y2: H - B, class: 'viz-cross', visibility: 'hidden' }, svg);
+      const hit = el('rect', { x: L, y: 0, width: W - L - R, height: H, fill: 'transparent' }, svg);
+      const move = (ev) => {
+        const p = svgPt(svg, ev); const t = t0 + (p.x - L) / (W - L - R) * (t1 - t0); if (t < t0 || t > t1) return leave();
+        cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x); cross.setAttribute('visibility', 'visible');
+        const rows = on.map((s) => { let y = 0; for (const q of s.pts) if (q.t <= t) y = q.y; return { s, y }; }).sort((a, b) => b.y - a.y);
+        tp.innerHTML = `<b>${twFull(t)}</b>` + rows.map((r) => `<div><i style="background:${r.s.color}"></i>${r.s.key}<span>${fR(r.y)}</span></div>`).join('');
+        place(tp, box, p.px, p.py + legend.offsetHeight);
+      };
+      const leave = () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+      hit.addEventListener('pointermove', move); hit.addEventListener('pointerleave', leave);
+    };
+    for (const s of series) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'viz-key'; b.setAttribute('aria-pressed', 'true'); b.title = s.desc;
+      b.innerHTML = `<i style="background:${s.color}"></i>${s.key}<small>${s.n} 筆</small>`;
+      b.onclick = () => { if (series.filter((x) => x.on).length === 1 && s.on) return; s.on = !s.on; b.setAttribute('aria-pressed', String(s.on)); draw(); };
+      legend.appendChild(b);
+    }
+    draw(); let rz; let lastW = box.clientWidth; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (box.clientWidth !== lastW) { lastW = box.clientWidth; draw(); } }, 150); });
+  })();
+
+  // ── 2. 價格圖 + 進出場 ───────────────────────────────────────────
+  (() => {
+    const box = document.getElementById('viz-px'); if (!box) return;
+    const coins = Object.keys(V.prices); if (!coins.length) { box.textContent = '還沒有價格資料（下次自動更新後出現）。'; return; }
+    const state = { coin: coins[0], ver: V.defaultVer };
+    const bar = document.createElement('div'); bar.className = 'viz-controls'; box.appendChild(bar);
+    const coinGrp = document.createElement('div'); coinGrp.className = 'viz-seg'; coinGrp.setAttribute('role', 'group'); coinGrp.setAttribute('aria-label', '幣種'); bar.appendChild(coinGrp);
+    for (const c of coins) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { state.coin = c; draw(); }; coinGrp.appendChild(b); }
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', '版本'); for (const v of V.versions) { const o = document.createElement('option'); o.value = v.key; o.textContent = `${v.key}・${v.desc}`; sel.appendChild(o); } sel.value = state.ver; sel.onchange = () => { state.ver = sel.value; draw(); }; bar.appendChild(sel);
+    const svg = el('svg', { role: 'img' }, box);
+    const note = document.createElement('p'); note.className = 'note'; box.appendChild(note);
+    const tp = tip(box);
+    let W = 760, H = 340; const L = 8, R = 64, T = 14, B = 28;
+    const draw = () => {
+      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 300 : 340; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      [...coinGrp.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === state.coin)));
+      svg.replaceChildren(); tp.hidden = true;
+      const K = V.prices[state.coin]; const ver = V.versions.find((v) => v.key === state.ver);
+      const trades = ver.trades.filter((t) => t.c === state.coin);
+      svg.setAttribute('aria-label', `${state.coin} 4H 價格與 ${state.ver} 進出場`);
+      const step = 4 * 3600, t0 = K[0][0], t1 = K[K.length - 1][0] + step;
+      let lo = Math.min(...K.map((k) => k[3])), hi = Math.max(...K.map((k) => k[2]));
+      for (const t of trades) if (t.st !== '跳過' && t.e >= t0) { lo = Math.min(lo, t.is, t.cs ?? t.is); hi = Math.max(hi, t.is, t.cs ?? t.is); }
+      const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
+      const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), cw = Math.max(1.5, (W - L - R) / K.length * 0.62);
+      for (const v of nice(lo, hi, 6)) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'viz-grid' }, svg); el('text', { x: W - R + 6, y: Y(v) + 4, class: 'viz-ax' }, svg).textContent = fP(v); }
+      const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 6)));
+      for (let t = Math.ceil((t0 + 8 * 3600) / 86400) * 86400 - 8 * 3600; t <= t1; t += days * 86400) el('text', { x: X(t), y: H - 8, 'text-anchor': 'middle', class: 'viz-ax' }, svg).textContent = tw(t);
+      el('line', { x1: X(V.start), x2: X(V.start), y1: T, y2: H - B, class: 'viz-start' }, svg);
+      const cg = el('g', {}, svg);
+      for (const k of K) { const x = X(k[0] + step / 2), up = k[4] >= k[1]; el('line', { x1: x, x2: x, y1: Y(k[2]), y2: Y(k[3]), class: 'viz-wick' }, cg); el('rect', { x: x - cw / 2, y: Y(Math.max(k[1], k[4])), width: cw, height: Math.max(1, Math.abs(Y(k[1]) - Y(k[4]))), class: up ? 'viz-up' : 'viz-dn' }, cg); }
+      const last = K[K.length - 1];
+      const cross = el('line', { y1: T, y2: H - B, class: 'viz-cross', visibility: 'hidden' }, svg);
+      const hit = el('rect', { x: L, y: 0, width: W - L - R, height: H, fill: 'transparent' }, svg);
+      hit.addEventListener('pointermove', (ev) => { const p = svgPt(svg, ev); const i = Math.max(0, Math.min(K.length - 1, Math.floor((p.x - L) / (W - L - R) * K.length))); const k = K[i]; const x = X(k[0] + step / 2); cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); tp.innerHTML = `<b>${twFull(k[0])}（4H 開盤）</b><div>開 <span>${fP(k[1])}</span></div><div>高 <span>${fP(k[2])}</span></div><div>低 <span>${fP(k[3])}</span></div><div>收 <span>${fP(k[4])}</span></div>`; place(tp, box, p.px, p.py + bar.offsetHeight); });
+      hit.addEventListener('pointerleave', () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+      const tg = el('g', {}, svg); let shown = 0;
+      for (const t of trades) {
+        if (t.e < t0) continue; shown++;
+        const xe = X(t.e), ye = Y(t.ep), long = t.d > 0;
+        const tri = (cls) => el('path', { d: long ? `M${xe},${ye + 3}l-6,11h12z` : `M${xe},${ye - 3}l-6,-11h12z`, class: cls }, tg);
+        let text = `<b>${state.ver} ${state.coin} ${long ? '做多' : '做空'}</b><div>進場 ${twFull(t.e)} <span>${fP(t.ep)}</span></div><div>初始停損 <span>${fP(t.is)}</span></div>`;
+        if (t.st === '跳過') { tri('viz-skip'); text += `<div>${t.why || '被過濾，不做'}</div>`; }
+        else {
+          const xx = t.x ? X(t.x) : X(t1), yx = t.x ? Y(t.xp) : Y(last[4]);
+          el('line', { x1: xe, x2: xx, y1: Y(t.is), y2: Y(t.is), class: 'viz-istop' }, tg);
+          el('line', { x1: xe, x2: xx, y1: ye, y2: yx, class: t.x ? (t.r >= 0 ? 'viz-win' : 'viz-loss') : 'viz-open' }, tg);
+          tri(long ? 'viz-long' : 'viz-short');
+          if (t.x) { el('circle', { cx: xx, cy: yx, r: 4.5, class: t.r >= 0 ? 'viz-xwin' : 'viz-xloss' }, tg); el('text', { x: xx, y: long === (t.r >= 0) ? yx - 9 : yx + 17, 'text-anchor': 'middle', class: 'viz-rl' }, tg).textContent = fR(t.r); text += `<div>出場 ${twFull(t.x)} <span>${fP(t.xp)}</span></div><div>結果 <span>${fR(t.r)}</span></div>`; }
+          else { el('line', { x1: xx - 30, x2: xx, y1: Y(t.cs), y2: Y(t.cs), class: 'viz-cstop' }, tg); el('text', { x: xx - 32, y: Y(t.cs) + 4, 'text-anchor': 'end', class: 'viz-rl' }, tg).textContent = '停損 ' + fP(t.cs); text += `<div>持倉中，目前停損 <span>${fP(t.cs)}</span></div>`; }
+        }
+        const h = el('circle', { cx: xe, cy: long ? ye + 8 : ye - 8, r: 14, fill: 'transparent', class: 'viz-hit' }, tg);
+        h.addEventListener('pointerenter', (ev) => { const p = svgPt(svg, ev); tp.innerHTML = text; place(tp, box, p.px, p.py + bar.offsetHeight); });
+        h.addEventListener('pointerleave', () => (tp.hidden = true));
+      }
+      const closed = trades.filter((t) => t.st === '已出場'), sum = closed.reduce((a, t) => a + t.r, 0);
+      note.textContent = shown ? `${state.coin}・${state.ver}：${trades.filter((t) => t.st !== '跳過').length} 筆（已結束 ${closed.length} 筆，合計 ${fR(sum)}）${trades.some((t) => t.st === '跳過') ? `，另有 ${trades.filter((t) => t.st === '跳過').length} 筆被過濾（空心灰三角）` : ''}。▲做多 ▼做空、虛線＝初始停損、圓點＝出場；點或滑過三角形看細節。灰色直虛線是追蹤起點 12/08。` : `${state.coin} 在 ${state.ver} 還沒有交易。`;
+    };
+    draw(); let rz; let lastW = box.clientWidth; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (box.clientWidth !== lastW) { lastW = box.clientWidth; draw(); } }, 150); });
+  })();
 }
 
 // 方向表：最近 14 天，沒記到的日子標出來
@@ -80,6 +213,21 @@ table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:
 svg{width:100%;height:auto}.line{fill:none;stroke:var(--accent);stroke-width:2.2}.zero{stroke:var(--line);stroke-dasharray:4 4}.lbl{fill:var(--accent);font-size:12px;font-weight:700}.axis{fill:var(--mute);font-size:11px}
 .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}.empty{color:var(--mute);font-size:14px;padding:8px 0}
 .alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 10%,var(--card))}.note{color:var(--mute);font-size:12.5px}
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2}
+@media (prefers-color-scheme:dark){:root{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef}}
+.viz{position:relative}.viz-grid{stroke:var(--line);stroke-width:1}.viz-zero{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}.viz-ax{fill:var(--mute);font-size:11px}
+.viz-line{fill:none;stroke-width:2;stroke-linejoin:round}.viz-end{fill:var(--ink);font-size:11.5px;font-weight:600}.viz-cross{stroke:var(--mute);stroke-width:1}
+.viz-legend,.viz-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.viz-key,.viz-seg button,.viz-controls select{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.viz-key i,.viz-tip i{display:inline-block;width:12px;height:4px;border-radius:2px}.viz-key small{color:var(--mute)}.viz-key[aria-pressed=false]{opacity:.45}.viz-key[aria-pressed=false] i{background:var(--line)!important}
+.viz-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.viz-seg button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.viz-controls select{border-radius:8px;padding:4px 8px;max-width:100%}
+.viz-tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:150px;z-index:2}
+.viz-tip div{display:flex;align-items:center;gap:6px}.viz-tip span{margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums;font-weight:600}
+.viz-wick{stroke:var(--flat);stroke-width:1}.viz-up{fill:var(--card);stroke:var(--flat);stroke-width:1}.viz-dn{fill:var(--flat)}
+.viz-start{stroke:var(--mute);stroke-dasharray:2 4}.viz-istop{stroke:var(--mute);stroke-width:1.2;stroke-dasharray:5 4}.viz-cstop{stroke:var(--warn);stroke-width:2;stroke-dasharray:4 3}
+.viz-win{stroke:var(--long);stroke-width:2}.viz-loss{stroke:var(--short);stroke-width:2}.viz-open{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
+.viz-long{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-short{fill:var(--short);stroke:var(--card);stroke-width:2}.viz-skip{fill:var(--card);stroke:var(--flat);stroke-width:1.5}
+.viz-xwin{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-xloss{fill:var(--short);stroke:var(--card);stroke-width:2}.viz-rl{fill:var(--ink);font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px}.viz-hit{cursor:pointer}
 </style></head><body><main>
 <h1>趨勢領航 v1 實盤追蹤</h1>
 <p class="sub">更新時間：${esc(latest?.runAt || '—')}（每天早晚自動更新；GitHub 排程有時會晚幾小時）・資料：BingX 永續 4H・從 2026-12-08 開始追蹤</p>
@@ -93,7 +241,8 @@ ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${es
 <div class="card kpi"><div class="l">已結束 / 持倉中</div><div class="v">${closed.length} / ${open.length}</div><div class="h">滿 50 筆才判斷好壞</div></div>
 </div>
 <section class="card"><h2>樣本進度：${closed.length} / 50 筆</h2><div class="bar"><i style="width:${(progress * 100).toFixed(0)}%"></i></div><p class="note">勝率約 38% 的策略，連虧 5～6 筆很正常；50 筆前不要因為短期表現改規則。</p></section>
-<section class="card"><h2>累計 R</h2>${curveSvg(curve)}</section>
+<section class="card"><h2>各版本累計 R（已結束的交易，依出場時間；點圖例可隱藏某一版）</h2><div class="viz" id="viz-cum"></div><p class="note">每一版都從 2026-12-08 起算，R 已扣手續費、資金費、滑價；被過濾掉的訊號不算。樣本還很少，線的高低現在主要反映運氣。</p></section>
+<section class="card"><h2>價格圖與進出場（4H）</h2><div class="viz" id="viz-px"></div></section>
 <section class="card"><h2>持倉中</h2>${open.length ? `<div class="scroll"><table><tr><th>幣種</th><th>方向</th><th>進場時間</th><th>進場價</th><th>初始停損</th><th>目前停損</th></tr>${open.map((t) => `<tr><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場時間'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td></tr>`).join('')}</table></div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
 <section class="card"><h2>交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
 <section class="card"><h2>最近 14 天方向</h2><div class="scroll"><table><tr><th>日期</th>${COINS.map((c) => `<th>${c}</th>`).join('')}</tr>${[...days].reverse().map((d) => { const r = dmap.get(d); return `<tr><td>${d}</td>${COINS.map((c) => `<td>${chip(r?.[c])}</td>`).join('')}</tr>`; }).join('')}</table></div><p class="note">「沒記到」代表那天自動更新沒有跑到；交易會在下次執行時自動補上，只有方向會缺。</p></section>
@@ -121,6 +270,9 @@ ${latest?.gold?.preOpen?.length ? `<p class="note">開始觀察前就已持有�
 ${v2 ? `<section class="card"><h2>v2 研究進度</h2><p>${esc(v2.結論)}</p><p class="note">更新：${esc(v2.日期)}</p></section>` : ''}
 <p class="note">R 已扣：來回手續費 0.1%、BingX 實際資金費率（持倉期間每次結算，多單付／空單收）、滑價（進場 0.02%、停損出場 0.05%）。交易表的「資金費」「滑價」欄是各自佔幾 R（正數代表收到）。</p>
 <p class="note">研究與紀錄用途，不是投資建議。資料夾：D:\\Projects\\趨勢指標</p>
-</main></body></html>`;
+</main>
+<script type="application/json" id="viz-data">${vizJson}</script>
+<script>(${vizClient.toString()})();</script>
+</body></html>`;
 writeFileSync(join(ROOT, '儀表板.html'), html, 'utf8');
 console.log('儀表板已更新：儀表板.html');
