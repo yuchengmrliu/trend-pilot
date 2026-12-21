@@ -88,9 +88,9 @@ function vizClient() {
     const legend = document.createElement('div'); legend.className = 'viz-legend'; box.appendChild(legend);
     const svg = el('svg', { role: 'img', 'aria-label': '各版本累計 R 曲線' }, box);
     const tp = tip(box);
-    let W = 760, H = 280; const L = 40, R = 92, T = 14, B = 28;
+    let W = 760, H = 400; const L = 40, R = 92, T = 14, B = 28;
     const draw = () => {
-      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 260 : 280; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 300 : 400; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.replaceChildren();
       const on = series.filter((s) => s.on);
       const ys = [0, ...on.flatMap((s) => s.pts.map((p) => p.y))]; let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 2) { hi += 1; lo -= 1; }
@@ -198,55 +198,84 @@ const fmtR = (x) => (x == null ? '—' : (x >= 0 ? '+' : '') + x.toFixed(2) + 'R
 const progress = Math.min(1, closed.length / 50);
 const alarm = total <= -15;
 
+// 版面用（2026-12-21 改版）：上方各版本卡片、持倉中卡片（同一張單被多個版本持有時合併，標上版本）
+const VKEYS = VERSIONS.map((v) => v[0]);
+const VCARDS = [[...VERSIONS[0].slice(0, 2), S1], [...VERSIONS[1].slice(0, 2), S2], [...VERSIONS[2].slice(0, 2), S3], [...VERSIONS[3].slice(0, 2), S3b], [...VERSIONS[4].slice(0, 2), S3c], [...VERSIONS[5].slice(0, 2), S4], [...VERSIONS[6].slice(0, 2), S5]];
+const openMap = new Map();
+for (const [k, , T] of VERSIONS) for (const t of T) { if (t['狀態'] !== '持倉中') continue;
+  const id = [t['幣種'], t['方向'], t['進場時間'], t['進場價'], t['初始停損'], t['目前停損']].join('|');
+  if (!openMap.has(id)) openMap.set(id, { c: t['幣種'], d: t['方向'], e: t['進場時間'], ep: t['進場價'], is: t['初始停損'], cs: t['目前停損'], vers: [] });
+  openMap.get(id).vers.push(k); }
+const openCards = [...openMap.values()].sort((a, b) => b.e.localeCompare(a.e) || a.c.localeCompare(b.c));
+
 const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>趨勢領航儀表板</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#6b6a66;--line:#e4e2dc;--long:#1f7a4d;--short:#b3362f;--flat:#8a877f;--accent:#2f5d9e;--warn:#b26b00}
-@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#eceae4;--mute:#a09d95;--line:#33322f;--long:#4cc38a;--short:#f07a71;--flat:#8f8c84;--accent:#7aa7e6;--warn:#f0b35a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
-main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px;color:var(--mute);font-weight:600}
-.sub{color:var(--mute);font-size:13px;margin:4px 0 20px}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}.kpi{margin:0}.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.kpi .l{color:var(--mute);font-size:13px}.kpi .h{color:var(--mute);font-size:12px}
-.pos{color:var(--long)}.neg{color:var(--short)}.chips{display:flex;flex-wrap:wrap;gap:8px}.coin{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:84px}.coin b{font-size:13px}
-.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid currentColor}.chip.long{color:var(--long)}.chip.short{color:var(--short)}.chip.flat{color:var(--flat)}.chip.miss{color:var(--warn);border-style:dashed}
-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:600}.scroll{overflow-x:auto}
-svg{width:100%;height:auto}.line{fill:none;stroke:var(--accent);stroke-width:2.2}.zero{stroke:var(--line);stroke-dasharray:4 4}.lbl{fill:var(--accent);font-size:12px;font-weight:700}.axis{fill:var(--mute);font-size:11px}
-.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}.empty{color:var(--mute);font-size:14px;padding:8px 0}
-.alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 10%,var(--card))}.note{color:var(--mute);font-size:12.5px}
-:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2}
-@media (prefers-color-scheme:dark){:root{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef}}
+:root{color-scheme:dark;--bg:#0d1117;--bg2:#111823;--card:#161d29;--card2:#1b2433;--ink:#e8edf4;--mute:#8b97a8;--line:#263142;--long:#34d399;--short:#f87171;--flat:#7c8796;--accent:#60a5fa;--warn:#fbbf24;
+--s1:#60a5fa;--s2:#fb923c;--s3:#2dd4bf;--s4:#facc15;--s5:#f472b6;--s6:#4ade80;--s7:#a78bfa}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;background:radial-gradient(1200px 500px at 10% -10%,#1a2a44 0%,transparent 60%),var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1120px;margin:0 auto;padding:28px 18px 56px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin-bottom:20px}
+h1{font-size:24px;margin:0;letter-spacing:.02em}h1 small{font-size:13px;color:var(--mute);font-weight:500;margin-left:8px}
+.sub{color:var(--mute);font-size:12.5px;margin:0}.upd{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px}.upd::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--long);box-shadow:0 0 8px var(--long)}
+h2{font-size:14px;margin:0 0 14px;color:var(--ink);font-weight:600;letter-spacing:.03em;display:flex;align-items:center;gap:8px}h2::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--accent)}
+h2 small{color:var(--mute);font-weight:400;font-size:12px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.vers{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:18px}
+.ver{position:relative;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;overflow:hidden}
+.ver::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
+.ver .k{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}.ver .k b{color:var(--ink);font-size:15px}
+.ver .v{font-size:28px;font-weight:700;line-height:1.25;margin:6px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ver .m{display:flex;gap:10px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.ver .m span b{color:var(--ink);font-weight:600}
+.ver .d{font-size:11.5px;color:var(--mute);margin-top:6px;line-height:1.4}
+.pos{color:var(--long)}.neg{color:var(--short)}
+.dirs{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.coin{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 4px}.coin b{font-size:13px;letter-spacing:.04em}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}.chip.long{color:var(--long);background:color-mix(in srgb,var(--long) 15%,transparent)}.chip.short{color:var(--short);background:color-mix(in srgb,var(--short) 15%,transparent)}.chip.flat{color:var(--flat);background:color-mix(in srgb,var(--flat) 15%,transparent)}.chip.miss{color:var(--warn);border:1px dashed var(--warn)}
+.hero{padding:20px 20px 14px}.hero .viz{min-height:300px}
+.pos-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.pcard{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:12px;padding:12px 14px}
+.pcard .h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.pcard .h b{font-size:17px;letter-spacing:.03em}
+.side{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}.side.long{color:var(--long);background:color-mix(in srgb,var(--long) 15%,transparent)}.side.short{color:var(--short);background:color-mix(in srgb,var(--short) 15%,transparent)}
+.pcard dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px;font-variant-numeric:tabular-nums}.pcard dt{color:var(--mute)}.pcard dd{margin:0;text-align:right}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px}.tag{font-size:11px;padding:1px 7px;border-radius:6px;background:color-mix(in srgb,var(--t) 18%,transparent);color:var(--t);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:500;font-size:12px;background:var(--bg2);position:sticky;top:0}tr:hover td{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.scroll{overflow-x:auto;border-radius:10px;border:1px solid var(--line);margin:4px 0 8px}.scroll table tr:last-child td{border-bottom:0}
+svg{width:100%;height:auto}
+.bar{height:8px;background:var(--bg2);border:1px solid var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--s7))}.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 14%,var(--card))}.note{color:var(--mute);font-size:12.5px;line-height:1.7}
+.two{display:grid;gap:18px;grid-template-columns:1fr 1fr}.two>.card{margin-bottom:0}.row{margin-bottom:18px}
+details.card>summary{cursor:pointer;list-style:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}details.card>summary::before{content:"▸";color:var(--accent);transition:transform .15s}details.card[open]>summary::before{transform:rotate(90deg)}details.card[open]>summary{margin-bottom:14px}
 .viz{position:relative}.viz-grid{stroke:var(--line);stroke-width:1}.viz-zero{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}.viz-ax{fill:var(--mute);font-size:11px}
-.viz-line{fill:none;stroke-width:2;stroke-linejoin:round}.viz-end{fill:var(--ink);font-size:11.5px;font-weight:600}.viz-cross{stroke:var(--mute);stroke-width:1}
-.viz-legend,.viz-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
-.viz-key,.viz-seg button,.viz-controls select{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.viz-key i,.viz-tip i{display:inline-block;width:12px;height:4px;border-radius:2px}.viz-key small{color:var(--mute)}.viz-key[aria-pressed=false]{opacity:.45}.viz-key[aria-pressed=false] i{background:var(--line)!important}
-.viz-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.viz-seg button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.viz-controls select{border-radius:8px;padding:4px 8px;max-width:100%}
-.viz-tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:150px;z-index:2}
+.viz-line{fill:none;stroke-width:2.4;stroke-linejoin:round}.viz-end{fill:var(--ink);font-size:12px;font-weight:600}.viz-cross{stroke:var(--mute);stroke-width:1}
+.viz-legend,.viz-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.viz-key,.viz-seg button,.viz-controls select{font:inherit;font-size:12.5px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:3px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.viz-key i,.viz-tip i{display:inline-block;width:12px;height:4px;border-radius:2px}.viz-key small{color:var(--mute)}.viz-key[aria-pressed=false]{opacity:.4}.viz-key[aria-pressed=false] i{background:var(--line)!important}
+.viz-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.viz-seg button[aria-pressed=true]{background:var(--accent);color:#0b1220;border-color:var(--accent);font-weight:600}.viz-controls select{border-radius:8px;padding:4px 8px;max-width:100%}
+.viz-tip{position:absolute;pointer-events:none;background:#0b111b;border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.45);min-width:150px;z-index:2}
 .viz-tip div{display:flex;align-items:center;gap:6px}.viz-tip span{margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums;font-weight:600}
 .viz-wick{stroke:var(--flat);stroke-width:1}.viz-up{fill:var(--card);stroke:var(--flat);stroke-width:1}.viz-dn{fill:var(--flat)}
 .viz-start{stroke:var(--mute);stroke-dasharray:2 4}.viz-istop{stroke:var(--mute);stroke-width:1.2;stroke-dasharray:5 4}.viz-cstop{stroke:var(--warn);stroke-width:2;stroke-dasharray:4 3}
 .viz-win{stroke:var(--long);stroke-width:2}.viz-loss{stroke:var(--short);stroke-width:2}.viz-open{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
 .viz-long{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-short{fill:var(--short);stroke:var(--card);stroke-width:2}.viz-skip{fill:var(--card);stroke:var(--flat);stroke-width:1.5}
 .viz-xwin{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-xloss{fill:var(--short);stroke:var(--card);stroke-width:2}.viz-rl{fill:var(--ink);font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px}.viz-hit{cursor:pointer}
+@media (max-width:720px){main{padding:18px 12px 40px}.two{grid-template-columns:1fr}.vers{grid-template-columns:repeat(2,1fr);gap:10px}.ver .v{font-size:24px}.dirs{gap:6px}.coin{padding:8px 2px}.chip{padding:2px 7px;font-size:11.5px}.card{padding:14px;border-radius:14px}.hero{padding:14px 12px 10px}.hero .viz{min-height:240px}h1{font-size:20px}h1 small{display:block;margin:2px 0 0}.pos-grid{grid-template-columns:repeat(2,1fr);gap:8px}.pcard{padding:10px}.pcard .h b{font-size:15px}.pcard dl{font-size:12px;gap:2px 6px}.pcard dt{font-size:11px}.ver .d{display:none}}
+details.sub-t>summary{cursor:pointer;color:var(--accent);font-size:13px;margin:8px 0}
 </style></head><body><main>
-<h1>趨勢領航 v1 實盤追蹤</h1>
-<p class="sub">更新時間：${esc(latest?.runAt || '—')}（每天早晚自動更新；GitHub 排程有時會晚幾小時）・資料：BingX 永續 4H・從 2026-12-08 開始追蹤</p>
+<header class="top"><div><h1>趨勢領航<small>實盤追蹤・BingX 永續 4H・2026-12-08 起</small></h1></div><div class="upd">更新 ${esc(latest?.runAt || '—')}</div></header>
 ${alarm ? `<div class="card alarm"><b>累計已虧到 ${total.toFixed(1)}R，達到 −15R 停下檢查門檻：先暫停照策略下單，等月度檢討。</b></div>` : ''}
 ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${esc(latest.errors.join('；'))}</div>` : ''}
-<section class="card"><h2>今日方向（台灣 20:00 收盤時檢查進場）</h2><div class="chips">${COINS.map((c) => `<div class="coin"><b>${c}</b>${chip(today[c])}</div>`).join('')}</div></section>
-<div class="grid">
-<div class="card kpi"><div class="l">累計 R</div><div class="v ${total >= 0 ? 'pos' : 'neg'}">${fmtR(total)}</div><div class="h">每筆風險 0.5% 時 ≈ 帳戶 ${total >= 0 ? '+' : ''}${(total * 0.5).toFixed(1)}%</div></div>
-<div class="card kpi"><div class="l">平均每筆</div><div class="v">${fmtR(avg)}</div><div class="h">回測 +${BACKTEST.avg}R</div></div>
-<div class="card kpi"><div class="l">勝率</div><div class="v">${win == null ? '—' : Math.round(win * 100) + '%'}</div><div class="h">回測約 ${Math.round(BACKTEST.win * 100)}%</div></div>
-<div class="card kpi"><div class="l">已結束 / 持倉中</div><div class="v">${closed.length} / ${open.length}</div><div class="h">滿 50 筆才判斷好壞</div></div>
+<div class="vers">${VCARDS.map(([k, desc, S], i) => `<div class="ver" style="--c:var(--s${i + 1})"><div class="k"><b>${k}</b><span>${S.n} 筆已結束</span></div><div class="v ${S.n ? (S.total >= 0 ? 'pos' : 'neg') : ''}">${fmtR(S.total)}</div><div class="m"><span>勝率 <b>${S.win == null ? '—' : Math.round(S.win * 100) + '%'}</b></span><span>平均 <b>${fmtR(S.avg)}</b></span><span>持倉 <b>${S.open}</b></span></div><div class="d">${esc(desc)}</div></div>`).join('')}</div>
+<section class="card hero"><h2>各版本累計 R <small>已結束交易・依出場時間・點圖例可隱藏</small></h2><div class="viz" id="viz-cum"></div><p class="note">每一版都從 2026-12-08 起算，R 已扣手續費、資金費、滑價；被過濾掉的訊號不算。樣本還很少，線的高低現在主要反映運氣。</p></section>
+<section class="card"><h2>持倉中 <small>${openCards.length} 張單・標籤是持有這張單的版本</small></h2>${openCards.length ? `<div class="pos-grid">${openCards.map((o) => `<div class="pcard" style="--c:${o.d === '多' ? 'var(--long)' : 'var(--short)'}"><div class="h"><b>${esc(o.c)}</b><span class="side ${o.d === '多' ? 'long' : 'short'}">${o.d === '多' ? '做多' : '做空'}</span></div><dl><dt>進場</dt><dd>${esc(o.ep)}</dd><dt>初始停損</dt><dd>${esc(o.is)}</dd><dt>目前停損</dt><dd>${esc(o.cs || '—')}</dd><dt>進場時間</dt><dd>${esc(o.e)}</dd></dl><div class="tags">${o.vers.map((v) => `<span class="tag" style="--t:var(--s${VKEYS.indexOf(v) + 1})">${v}</span>`).join('')}</div></div>`).join('')}</div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
+<div class="two row">
+<section class="card"><h2>今日方向 <small>v1 台灣 20:00 檢查進場</small></h2><div class="dirs">${COINS.map((c) => `<div class="coin"><b>${c}</b>${chip(today[c])}</div>`).join('')}</div></section>
+<section class="card"><h2>v1 樣本進度 <small>${closed.length} / 50 筆</small></h2><div class="bar"><i style="width:${(progress * 100).toFixed(0)}%"></i></div><p class="note">平均每筆 ${fmtR(avg)}（回測 +${BACKTEST.avg}R）・勝率 ${win == null ? '—' : Math.round(win * 100) + '%'}（回測約 ${Math.round(BACKTEST.win * 100)}%）・每筆風險 0.5% 時 ≈ 帳戶 ${total >= 0 ? '+' : ''}${(total * 0.5).toFixed(1)}%。勝率約 38% 的策略，連虧 5～6 筆很正常；50 筆前不要因為短期表現改規則。</p></section>
 </div>
-<section class="card"><h2>樣本進度：${closed.length} / 50 筆</h2><div class="bar"><i style="width:${(progress * 100).toFixed(0)}%"></i></div><p class="note">勝率約 38% 的策略，連虧 5～6 筆很正常；50 筆前不要因為短期表現改規則。</p></section>
-<section class="card"><h2>各版本累計 R（已結束的交易，依出場時間；點圖例可隱藏某一版）</h2><div class="viz" id="viz-cum"></div><p class="note">每一版都從 2026-12-08 起算，R 已扣手續費、資金費、滑價；被過濾掉的訊號不算。樣本還很少，線的高低現在主要反映運氣。</p></section>
-<section class="card"><h2>價格圖與進出場（4H）</h2><div class="viz" id="viz-px"></div></section>
-<section class="card"><h2>持倉中</h2>${open.length ? `<div class="scroll"><table><tr><th>幣種</th><th>方向</th><th>進場時間</th><th>進場價</th><th>初始停損</th><th>目前停損</th></tr>${open.map((t) => `<tr><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場時間'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td></tr>`).join('')}</table></div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
-<section class="card"><h2>交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
+<section class="card"><h2>價格圖與進出場 <small>4H</small></h2><div class="viz" id="viz-px"></div></section>
+<section class="card"><h2>v1 交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
 <section class="card"><h2>最近 14 天方向</h2><div class="scroll"><table><tr><th>日期</th>${COINS.map((c) => `<th>${c}</th>`).join('')}</tr>${[...days].reverse().map((d) => { const r = dmap.get(d); return `<tr><td>${d}</td>${COINS.map((c) => `<td>${chip(r?.[c])}</td>`).join('')}</tr>`; }).join('')}</table></div><p class="note">「沒記到」代表那天自動更新沒有跑到；交易會在下次執行時自動補上，只有方向會缺。</p></section>
-<section class="card"><h2>v1 / v2 / v3 / v3b / v3c / v4 / v5 候選版（並行觀察，都從 2026-12-08 起算）</h2>
+<section class="card"><h2>各版本比較表 <small>並行觀察，都從 2026-12-08 起算</small></h2>
 <div class="scroll"><table><tr><th></th><th>進場</th><th>初始停損</th><th>已結束</th><th>累計 R</th><th>平均每筆</th><th>勝率</th><th>持倉中</th><th>回測平均</th></tr>
 <tr><td><b>v1</b></td><td>台灣 20:00</td><td>3×ATR</td><td>${S1.n}</td><td class="${S1.total >= 0 ? 'pos' : 'neg'}">${fmtR(S1.total)}</td><td>${fmtR(S1.avg)}</td><td>${S1.win == null ? '—' : Math.round(S1.win * 100) + '%'}</td><td>${S1.open}</td><td>+0.09R</td></tr>
 <tr><td><b>v2</b></td><td>台灣 08:00</td><td>1.5×ATR</td><td>${S2.n}</td><td class="${S2.total >= 0 ? 'pos' : 'neg'}">${fmtR(S2.total)}</td><td>${fmtR(S2.avg)}</td><td>${S2.win == null ? '—' : Math.round(S2.win * 100) + '%'}</td><td>${S2.open}</td><td>+0.16R</td></tr>
@@ -258,7 +287,7 @@ ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${es
 <p class="note">回測平均是 Binance 2023～2026 原 5 幣、已扣手續費＋資金費＋滑價。v3b（2026-12-19 加入）＝ v3 但移動停損放寬到 4×ATR：沒參與設計的 8 個幣也從 +0.09R 改善到 +0.18R；但改善集中在 2024 年、回撤略大，所以只並行觀察。v3c（同日加入）＝ v3b 再加波動過濾：進場前 4H 的 ATR%（ATR÷價格）高於該幣過去 360 天的前三分之一就不做；回測原 5 幣 +0.55R、回撤 30R，沒參與設計的 8 個幣 +0.29R、回撤 59R（v3b 106R）。v4（同日加入）＝ v2 不看紅綠燈、移動 4×ATR、波動百分位高於 60% 不做；回測原 5 幣 +0.45R、沒參與設計的 8 個幣 +0.30R，各年度最平均，各年度最平均。v5（2026-12-20 加入）＝ v4 再加一條：上一根週 K（週一 08:00 台灣時間換週）是紅 K 才做多、綠 K 才做空，也就是「日線剛轉向、上週還在回檔」才進場；回測原 5 幣 +0.76R、沒參與設計的 8 個幣 +0.49R、另 12 個幣 +0.45R，每年都為正，回撤約減半，目前最接近「非常可以」標準，等實盤 20 筆確認。</p>
 <p class="note">v3（2026-12-19 加入）＝ v2 的每一筆，進場當下自有紅綠燈（D/4h/1h/30m/15m，跟付費紅綠燈逐根 100% 吻合）跟方向同色的少於 3 個就整筆不做。回測 2023～2026 Binance：原 5 幣平均 +0.26R、回撤 33R（v2 +0.20R、48R）；沒參與設計的 8 個幣 +0.13R、回撤 80R（v2 +0.10R、114R）。代價是交易變少、每年總 R 略降。目前已跳過 ${skipped3.length} 筆${skipped3.length ? '：' + skipped3.map((t) => esc(t['進場時間'].slice(5) + ' ' + t['幣種'] + ' ' + t['v3'])).join('；') : ''}。</p>
 <p class="note">v2 停損只有 v1 的一半寬，所以同樣 1R 的部位是 v1 的兩倍大。比較時看累計 R 和回撤，不要只看勝率；v2 勝率約 31%，回測裡出現過連虧 20 筆以上。</p>
-${tradesV2.length ? `<div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...tradesV2].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div>` : ''}
+${tradesV2.length ? `<details class="sub-t"><summary>展開 v2 每筆明細（${tradesV2.length} 筆）</summary><div class="scroll"><table><tr><th>v2 進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>目前停損</th><th>狀態</th><th>出場價</th><th>R</th></tr>${[...tradesV2].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['目前停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td></tr>`; }).join('')}</table></div></details>` : ''}
 </section>
 <section class="card"><h2>黃金（實驗觀察，2026-12-13 起；不算進上面的 v1/v2 比較）</h2>
 <div class="chips"><div class="coin"><b>今日方向</b>${chip(latest?.gold?.direction)}</div></div>
