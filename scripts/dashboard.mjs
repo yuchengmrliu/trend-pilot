@@ -76,74 +76,83 @@ function vizClient() {
   const place = (t, box, x, y) => { const bw = box.clientWidth; t.hidden = false; const w = t.offsetWidth; t.style.left = Math.max(4, Math.min(bw - w - 4, x + 14)) + 'px'; t.style.top = Math.max(0, y - t.offsetHeight - 10) + 'px'; };
   const svgPt = (svg, ev) => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: (ev.clientX - r.left) * vb.width / r.width, y: (ev.clientY - r.top) * vb.height / r.height, px: ev.clientX - r.left, py: ev.clientY - r.top }; };
 
-  // ── 1. 各版本累計 R（2026-12-22 改版：選一個版本當主角＝粗線＋漸層面積＋每筆出場點；其他版本淡線當背景）──
+  // ── 1. 累計 R（2026-12-22 第三版：交易日誌風格。橫軸＝第幾筆，平滑曲線＋淡漸層，下方每筆 R 長條；
+  //        上方版本卡片各有小走勢圖，點卡片或按鈕切換主圖）──────────────────────────────
   (() => {
     const box = document.getElementById('viz-cum'); if (!box) return;
     const series = V.versions.map((v, i) => {
       const closed = v.trades.filter((t) => t.st === '已出場' && t.r != null).sort((a, b) => a.x - b.x);
-      let y = 0; const pts = [{ t: V.start, y: 0 }];
-      for (const t of closed) { y += t.r; const q = pts[pts.length - 1]; if (q.t === t.x) q.y = +y.toFixed(2); else pts.push({ t: t.x, y: +y.toFixed(2) }); }
-      return { key: v.key, desc: v.desc, color: `var(--s${i + 1})`, pts, last: y, n: closed.length, wins: closed.filter((t) => t.r > 0).length };
+      let y = 0; const cum = [0, ...closed.map((t) => (y += t.r))];
+      return { key: v.key, desc: v.desc, color: `var(--s${i + 1})`, closed, cum, last: y, n: closed.length, wins: closed.filter((t) => t.r > 0).length };
     });
+    // 單調三次曲線（不會超過資料點，曲線平滑但不亂繞）
+    const smooth = (P) => {
+      if (P.length < 3) return P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+      const n = P.length, d = [], m = [];
+      for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
+      m[0] = d[0]; m[n - 1] = d[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+      for (let i = 0; i < n - 1; i++) { if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; } const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b; if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; } }
+      let s = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+      for (let i = 0; i < n - 1; i++) { const h = (P[i + 1][0] - P[i][0]) / 3; s += `C${(P[i][0] + h).toFixed(1)},${(P[i][1] + m[i] * h).toFixed(1)} ${(P[i + 1][0] - h).toFixed(1)},${(P[i + 1][1] - m[i + 1] * h).toFixed(1)} ${P[i + 1][0].toFixed(1)},${P[i + 1][1].toFixed(1)}`; }
+      return s;
+    };
+    // 版本卡片上的小走勢圖
+    for (const s of series) {
+      const host = document.querySelector(`.ver[data-k="${s.key}"] .spark`); if (!host) continue;
+      const w = 120, h = 34, sv = el('svg', { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, host);
+      if (s.n < 1) { el('line', { x1: 0, x2: w, y1: h / 2, y2: h / 2, class: 'sp-flat' }, sv); continue; }
+      const lo = Math.min(0, ...s.cum), hi = Math.max(0, ...s.cum), sy = (v) => 3 + (hi - v) / ((hi - lo) || 1) * (h - 6);
+      const P = s.cum.map((v, i) => [i / (s.cum.length - 1) * w, sy(v)]);
+      el('line', { x1: 0, x2: w, y1: sy(0), y2: sy(0), class: 'sp-zero' }, sv);
+      el('path', { d: smooth(P), class: 'sp-line ' + (s.last >= 0 ? 'up' : 'dn'), 'vector-effect': 'non-scaling-stroke' }, sv);
+    }
     let focus = (series.find((s) => s.key === 'v1' && s.n) || series.find((s) => s.n) || series[0]).key;
-    const legend = document.createElement('div'); legend.className = 'viz-pills'; box.appendChild(legend);
-    const head = document.createElement('div'); head.className = 'viz-head'; box.appendChild(head);
-    const svg = el('svg', { role: 'img', 'aria-label': '各版本累計 R 曲線' }, box);
+    const top = document.createElement('div'); top.className = 'eq-top'; box.appendChild(top);
+    const head = document.createElement('div'); head.className = 'eq-head'; top.appendChild(head);
+    const seg = document.createElement('div'); seg.className = 'seg'; top.appendChild(seg);
+    const svg = el('svg', { role: 'img', 'aria-label': '累計 R 曲線' }, box);
     const tp = tip(box);
-    let W = 760, H = 380; const L = 46, T = 16, B = 30;
-    const stepPath = (s, X, Y, t1) => { let d = ''; s.pts.forEach((p, i) => { d += i ? `H${X(p.t).toFixed(1)}V${Y(p.y).toFixed(1)}` : `M${X(p.t).toFixed(1)},${Y(p.y).toFixed(1)}`; }); return d + `H${X(t1).toFixed(1)}`; };
+    const setFocus = (k) => { focus = k; draw(); };
+    for (const s of series) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = s.key; b.textContent = s.key; b.title = s.desc; b.onclick = () => setFocus(s.key); seg.appendChild(b); }
+    document.querySelectorAll('.ver[data-k]').forEach((c) => { c.addEventListener('click', () => { setFocus(c.dataset.k); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }); });
     const draw = () => {
-      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 280 : 380; const RR = W < 560 ? 84 : 96; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      svg.replaceChildren(); tp.hidden = true;
-      [...legend.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === focus)));
-      const F = series.find((s) => s.key === focus), live = series.filter((s) => s.n > 0);
-      head.innerHTML = `<span class="hk" style="--c:${F.color}">${F.key}</span><span class="hv ${F.n ? (F.last >= 0 ? 'pos' : 'neg') : ''}">${F.n ? fR(F.last) : '—'}</span><span class="hm">${F.n} 筆已結束・勝率 ${F.n ? Math.round(F.wins / F.n * 100) + '%' : '—'}・${F.desc}</span>`;
-      const ys = [0, ...live.flatMap((s) => s.pts.map((p) => p.y))]; let lo = Math.min(...ys), hi = Math.max(...ys); const pad = Math.max(0.6, (hi - lo) * 0.14); hi += pad; lo -= pad;
-      const t0 = V.start, t1 = V.now, X = (t) => L + (t - t0) / (t1 - t0) * (W - L - RR), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), Y0 = Y(0);
-      const defs = el('defs', {}, svg);
-      const grad = (id, y1, y2, c, a1, a2) => { const g = el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1, y2 }, defs); el('stop', { offset: 0, 'stop-color': c, 'stop-opacity': a1 }, g); el('stop', { offset: 1, 'stop-color': c, 'stop-opacity': a2 }, g); };
-      grad('cumUp', T, Y0, 'var(--long)', 0.32, 0.02); grad('cumDn', Y0, H - B, 'var(--short)', 0.02, 0.32);
-      const cpU = el('clipPath', { id: 'cumCU' }, defs); el('rect', { x: 0, y: 0, width: W, height: Y0 }, cpU);
-      const cpD = el('clipPath', { id: 'cumCD' }, defs); el('rect', { x: 0, y: Y0, width: W, height: H }, cpD);
-      for (const v of nice(lo, hi, W < 560 ? 4 : 6)) { if (v !== 0) el('line', { x1: L, x2: W - RR, y1: Y(v), y2: Y(v), class: 'viz-grid' }, svg); el('text', { x: L - 10, y: Y(v) + 4, 'text-anchor': 'end', class: 'viz-ax' }, svg).textContent = (v > 0 ? '+' : '') + v + 'R'; }
-      const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 7)));
-      for (let t = t0; t <= t1; t += days * 86400) el('text', { x: X(t), y: H - 8, 'text-anchor': 'middle', class: 'viz-ax' }, svg).textContent = tw(t);
-      // 背景：其他版本淡線
-      for (const s of live) if (s.key !== focus) el('path', { d: stepPath(s, X, Y, t1), class: 'viz-ctx', stroke: s.color }, svg);
-      el('line', { x1: L, x2: W - RR, y1: Y0, y2: Y0, class: 'viz-zero' }, svg);
-      // 主角
-      if (F.n) {
-        const area = stepPath(F, X, Y, t1) + `V${Y0.toFixed(1)}H${X(t0).toFixed(1)}Z`;
-        el('path', { d: area, fill: 'url(#cumUp)', 'clip-path': 'url(#cumCU)' }, svg); el('path', { d: area, fill: 'url(#cumDn)', 'clip-path': 'url(#cumCD)' }, svg);
-        el('path', { d: stepPath(F, X, Y, t1), class: 'viz-focus', stroke: F.color }, svg);
-        F.pts.slice(1).forEach((p, i) => el('circle', { cx: X(p.t), cy: Y(p.y), r: 4, class: p.y >= F.pts[i].y ? 'viz-dwin' : 'viz-dloss' }, svg));
-      } else el('text', { x: (L + W - RR) / 2, y: Y0 - 14, 'text-anchor': 'middle', class: 'viz-empty' }, svg).textContent = `${F.key} 還沒有已結束的交易`;
-      // 右端標籤：主角用色塊、其他用小字
-      const labs = live.map((s) => ({ s, y: Y(s.last), f: s.key === focus })); if (!F.n) labs.push({ s: F, y: Y0, f: true });
-      const uniq = []; for (const l of labs.sort((a, b) => a.y - b.y || b.f - a.f)) { const same = uniq.find((u) => Math.abs(u.s.last - l.s.last) < 1e-9 && u.s.n && l.s.n); if (same) { same.keys.push(l.s.key); same.f ||= l.f; } else uniq.push({ ...l, keys: [l.s.key] }); }
-      for (let i = 1; i < uniq.length; i++) if (uniq[i].y - uniq[i - 1].y < 20) uniq[i].y = uniq[i - 1].y + 20;
-      const over = uniq.length ? uniq[uniq.length - 1].y - (H - B) : 0; if (over > 0) uniq.forEach((l) => (l.y -= over));
-      for (const l of uniq) {
-        const txt = (W < 560 && !l.f) ? l.keys.join('・') : `${l.keys.join('・')} ${l.s.n ? fR(l.s.last) : ''}`.trim(), x0 = W - RR + 6;
-        if (l.f) { const w = Math.min(RR - 8, txt.length * 6.6 + 14); el('rect', { x: x0, y: l.y - 10, width: w, height: 20, rx: 10, fill: F.color }, svg); el('text', { x: x0 + w / 2, y: l.y + 4, 'text-anchor': 'middle', class: 'viz-pill' }, svg).textContent = txt; }
-        else el('text', { x: x0 + 4, y: l.y + 4, class: 'viz-ctxl', fill: l.s.color }, svg).textContent = txt;
-      }
-      const cross = el('line', { y1: T, y2: H - B, class: 'viz-cross', visibility: 'hidden' }, svg);
-      const hit = el('rect', { x: L, y: 0, width: W - L - RR, height: H, fill: 'transparent' }, svg);
-      const leave = () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+      const W = Math.max(300, Math.round(box.clientWidth)), mob = W < 560, H = mob ? 300 : 450, L = mob ? 34 : 44, R = 14, T = 18, BAR = mob ? 54 : 70, GAP = 26, B = 26;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren(); tp.hidden = true;
+      [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === focus)));
+      document.querySelectorAll('.ver[data-k]').forEach((c) => c.classList.toggle('on', c.dataset.k === focus));
+      const F = series.find((s) => s.key === focus);
+      head.innerHTML = `<div class="eq-k">${F.key}<span>${F.desc}</span></div><div class="eq-v ${F.n ? (F.last >= 0 ? 'pos' : 'neg') : ''}">${F.n ? fR(F.last) : '—'}</div><div class="eq-m">${F.n} 筆已結束　勝率 ${F.n ? Math.round(F.wins / F.n * 100) + '%' : '—'}　平均 ${F.n ? fR(F.last / F.n) : '—'}</div>`;
+      const yTop = T, yBot = H - B - BAR - GAP;
+      if (!F.n) { el('text', { x: W / 2, y: (yTop + yBot) / 2, 'text-anchor': 'middle', class: 'eq-empty' }, svg).textContent = `${F.key} 還沒有已結束的交易`; el('text', { x: W / 2, y: (yTop + yBot) / 2 + 20, 'text-anchor': 'middle', class: 'eq-empty2' }, svg).textContent = '第一筆出場後這裡就會出現曲線'; return; }
+      const N = F.cum.length - 1, X = (i) => L + i / Math.max(1, N) * (W - L - R);
+      let lo = Math.min(0, ...F.cum), hi = Math.max(0, ...F.cum); const pad = Math.max(0.4, (hi - lo) * 0.12); lo -= pad; hi += pad;
+      const Y = (v) => yTop + (hi - v) / (hi - lo) * (yBot - yTop);
+      for (const v of nice(lo, hi, mob ? 3 : 4)) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: v === 0 ? 'eq-zero' : 'eq-grid' }, svg); el('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end', class: 'eq-ax' }, svg).textContent = (v > 0 ? '+' : '') + v + 'R'; }
+      const P = F.cum.map((v, i) => [X(i), Y(v)]), line = smooth(P), up = F.last >= 0;
+      const defs = el('defs', {}, svg), g = el('linearGradient', { id: 'eqG', x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+      el('stop', { offset: 0, class: up ? 'eq-g1 up' : 'eq-g1 dn' }, g); el('stop', { offset: 1, class: 'eq-g2' }, g);
+      el('path', { d: line + `L${X(N).toFixed(1)},${yBot}L${X(0).toFixed(1)},${yBot}Z`, fill: 'url(#eqG)' }, svg);
+      el('path', { d: line, class: 'eq-line ' + (up ? 'up' : 'dn') }, svg);
+      el('circle', { cx: X(N), cy: Y(F.last), r: 5, class: 'eq-end ' + (up ? 'up' : 'dn') }, svg);
+      // 每筆 R 長條
+      const by0 = H - B - BAR / 2, rmax = Math.max(1, ...F.closed.map((t) => Math.abs(t.r))), bw = Math.max(3, Math.min(18, (W - L - R) / N * 0.55));
+      el('line', { x1: L, x2: W - R, y1: by0, y2: by0, class: 'eq-grid' }, svg);
+      el('text', { x: L - 8, y: by0 + 4, 'text-anchor': 'end', class: 'eq-ax' }, svg).textContent = '每筆';
+      F.closed.forEach((t, k) => { const x = X(k + 1), hgt = Math.abs(t.r) / rmax * (BAR / 2 - 4); el('rect', { x: x - bw / 2, y: t.r >= 0 ? by0 - hgt : by0, width: bw, height: Math.max(1.5, hgt), rx: Math.min(3, bw / 3), class: 'eq-bar ' + (t.r >= 0 ? 'up' : 'dn') }, svg); });
+      const step = Math.max(1, Math.ceil(N / (mob ? 5 : 10)));
+      for (let i = 0; i <= N; i += step) el('text', { x: X(i), y: H - 6, 'text-anchor': 'middle', class: 'eq-ax' }, svg).textContent = i ? `#${i}` : '起點';
+      const cross = el('line', { y1: yTop, y2: H - B, class: 'eq-cross', visibility: 'hidden' }, svg), dot = el('circle', { r: 4.5, class: 'eq-dot', visibility: 'hidden' }, svg);
+      const hit = el('rect', { x: L - 6, y: 0, width: W - L - R + 12, height: H, fill: 'transparent' }, svg);
+      const leave = () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
       hit.addEventListener('pointermove', (ev) => {
-        const p = svgPt(svg, ev); const t = t0 + (p.x - L) / (W - L - RR) * (t1 - t0); if (t < t0 || t > t1) return leave();
-        cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x); cross.setAttribute('visibility', 'visible');
-        const rows = live.map((s) => { let y = 0; for (const q of s.pts) if (q.t <= t) y = q.y; return { s, y }; }).sort((a, b) => b.y - a.y);
-        tp.innerHTML = `<b>${twFull(t)}</b>` + rows.map((r) => `<div class="${r.s.key === focus ? 'on' : ''}"><i style="background:${r.s.color}"></i>${r.s.key}<span>${fR(r.y)}</span></div>`).join('');
-        place(tp, box, p.px, p.py + legend.offsetHeight + head.offsetHeight);
+        const p = svgPt(svg, ev), i = Math.max(0, Math.min(N, Math.round((p.x - L) / ((W - L - R) / Math.max(1, N))))), x = X(i);
+        cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); dot.setAttribute('cx', x); dot.setAttribute('cy', Y(F.cum[i])); dot.setAttribute('visibility', 'visible');
+        const t = F.closed[i - 1];
+        tp.innerHTML = i ? `<b>第 ${i} 筆・${twFull(t.x)} 出場</b><div>${t.c} ${t.d > 0 ? '做多' : '做空'}<span class="${t.r >= 0 ? 'pos' : 'neg'}">${fR(t.r)}</span></div><div>累計<span>${fR(F.cum[i])}</span></div>` : `<b>起點 12/08</b><div>累計<span>0R</span></div>`;
+        place(tp, box, p.px, p.py + top.offsetHeight);
       });
       hit.addEventListener('pointerleave', leave);
     };
-    for (const s of series) {
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.k = s.key; b.title = s.desc; b.style.setProperty('--c', s.color);
-      b.innerHTML = `<i></i>${s.key}<small>${s.n}</small>`; b.onclick = () => { focus = s.key; draw(); }; legend.appendChild(b);
-    }
     draw(); let rz; let lastW = box.clientWidth; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (box.clientWidth !== lastW) { lastW = box.clientWidth; draw(); } }, 150); });
   })();
 
@@ -240,90 +249,98 @@ const openCards = [...openMap.values()].sort((a, b) => b.e.localeCompare(a.e) ||
 
 const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>趨勢領航儀表板</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--num:"JetBrains Mono","SFMono-Regular",Consolas,monospace;--bg:#0d1117;--bg2:#111823;--card:#161d29;--card2:#1b2433;--ink:#e8edf4;--mute:#8b97a8;--line:#263142;--long:#34d399;--short:#f87171;--flat:#7c8796;--accent:#60a5fa;--warn:#fbbf24;
---s1:#60a5fa;--s2:#fb923c;--s3:#2dd4bf;--s4:#facc15;--s5:#f472b6;--s6:#4ade80;--s7:#a78bfa}
-*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;background:radial-gradient(1200px 500px at 10% -10%,#1a2a44 0%,transparent 60%),var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:1120px;margin:0 auto;padding:28px 18px 56px}
-.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin-bottom:20px}
-h1{font-size:24px;margin:0;letter-spacing:.02em}h1 small{font-size:13px;color:var(--mute);font-weight:500;margin-left:8px}
-.sub{color:var(--mute);font-size:12.5px;margin:0}.upd{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px}.upd::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--long);box-shadow:0 0 8px var(--long)}
-h2{font-size:14px;margin:0 0 14px;color:var(--ink);font-weight:600;letter-spacing:.03em;display:flex;align-items:center;gap:8px}h2::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--accent)}
-h2 small{color:var(--mute);font-weight:400;font-size:12px}
-.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.vers{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:18px}
-.ver{position:relative;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;overflow:hidden}
-.ver::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
-.ver .k{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}.ver .k b{color:var(--ink);font-size:15px}
-.ver .v{font-family:var(--num);font-size:26px;font-weight:700;line-height:1.25;margin:6px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.ver .m{display:flex;gap:10px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.ver .m span b{color:var(--ink);font-weight:600}
-.ver .d{font-size:11.5px;color:var(--mute);margin-top:6px;line-height:1.4}
+/* 2026-12-22 第三版：交易日誌風格（米白紙感、深墨綠字、克制配色）。只改外觀。 */
+:root{--bg:#efeee7;--card:#fbfaf6;--card2:#f5f4ee;--ink:#14201a;--ink2:#2f3b33;--mute:#7a8177;--line:#e1dfd5;--line2:#d4d2c6;
+--long:#2e7d57;--short:#c0573f;--flat:#9b9e93;--accent:#1d3a2a;--warn:#b7801a;
+--s1:#1d3a2a;--s2:#c0704f;--s3:#4b7a8f;--s4:#b8952a;--s5:#8b6fa6;--s6:#6f9a5d;--s7:#3d5c96;
+--num:"Plus Jakarta Sans","Noto Sans TC",system-ui,sans-serif;--r:18px}
+*{box-sizing:border-box}html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum"}
+main{max-width:1180px;margin:0 auto;padding:32px 22px 64px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:14px}.logo{width:44px;height:44px;border-radius:13px;background:var(--accent);color:#e9efe3;display:grid;place-items:center;font-weight:700;font-size:20px;box-shadow:0 6px 16px -6px rgba(29,58,42,.6)}
+h1{font-size:23px;margin:0;letter-spacing:.02em;font-weight:700}.sub{color:var(--mute);font-size:12.5px;margin:2px 0 0}
+.upd{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px}.upd::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--long);box-shadow:0 0 0 3px color-mix(in srgb,var(--long) 20%,transparent)}
+h2{font-size:15px;margin:0 0 14px;color:var(--ink);font-weight:700;display:flex;align-items:baseline;gap:8px}h2 small{color:var(--mute);font-weight:400;font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;margin-bottom:20px;box-shadow:0 1px 0 rgba(20,32,26,.03),0 10px 30px -18px rgba(20,32,26,.18)}
 .pos{color:var(--long)}.neg{color:var(--short)}
-.dirs{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.coin{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 4px}.coin b{font-size:13px;letter-spacing:.04em}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}.chip.long{color:var(--long);background:color-mix(in srgb,var(--long) 15%,transparent)}.chip.short{color:var(--short);background:color-mix(in srgb,var(--short) 15%,transparent)}.chip.flat{color:var(--flat);background:color-mix(in srgb,var(--flat) 15%,transparent)}.chip.miss{color:var(--warn);border:1px dashed var(--warn)}
-.hero{padding:20px 20px 14px}.hero .viz{min-height:300px}
-.pos-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
-.pcard{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:12px;padding:12px 14px}
-.pcard .h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.pcard .h b{font-size:17px;letter-spacing:.03em}
-.side{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}.side.long{color:var(--long);background:color-mix(in srgb,var(--long) 15%,transparent)}.side.short{color:var(--short);background:color-mix(in srgb,var(--short) 15%,transparent)}
-.pcard dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px;font-variant-numeric:tabular-nums}.pcard dt{color:var(--mute)}.pcard dd{margin:0;text-align:right}
-.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px}.tag{font-size:11px;padding:1px 7px;border-radius:6px;background:color-mix(in srgb,var(--t) 18%,transparent);color:var(--t);font-weight:600}
-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:500;font-size:12px;background:var(--bg2);position:sticky;top:0}tr:hover td{background:color-mix(in srgb,var(--accent) 5%,transparent)}
-.scroll{overflow-x:auto;border-radius:10px;border:1px solid var(--line);margin:4px 0 8px}.scroll table tr:last-child td{border-bottom:0}
-svg{width:100%;height:auto}
-.bar{height:8px;background:var(--bg2);border:1px solid var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--s7))}.empty{color:var(--mute);font-size:14px;padding:6px 0}
-.alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 14%,var(--card))}.note{color:var(--mute);font-size:12.5px;line-height:1.7}
-.two{display:grid;gap:18px;grid-template-columns:1fr 1fr}.two>.card{margin-bottom:0}.row{margin-bottom:18px}
-details.card>summary{cursor:pointer;list-style:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}details.card>summary::before{content:"▸";color:var(--accent);transition:transform .15s}details.card[open]>summary::before{transform:rotate(90deg)}details.card[open]>summary{margin-bottom:14px}
-.viz{position:relative}.viz-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 4}.viz-zero{stroke:#3d4b60;stroke-width:1.2}.viz-ax{fill:var(--mute);font-size:11px}
-.viz-line{fill:none;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}.viz-end{fill:var(--ink);font-size:12px;font-weight:600}.viz-cross{stroke:var(--mute);stroke-width:1}
-.viz-legend,.viz-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
-.viz-key,.viz-seg button,.viz-controls select{font:inherit;font-size:12.5px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:3px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.viz-key i,.viz-tip i{display:inline-block;width:12px;height:4px;border-radius:2px}.viz-tip i+i{margin-left:-2px}.viz-key small{color:var(--mute)}.viz-key.none{opacity:.35;cursor:default}.viz-key[aria-pressed=false]{opacity:.4}.viz-key[aria-pressed=false] i{background:var(--line)!important}
-.viz-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.viz-seg button[aria-pressed=true]{background:var(--accent);color:#0b1220;border-color:var(--accent);font-weight:600}.viz-controls select{border-radius:8px;padding:4px 8px;max-width:100%}
-.viz-tip{position:absolute;pointer-events:none;background:#0b111b;border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.45);min-width:150px;z-index:2}
-.viz-tip div{display:flex;align-items:center;gap:6px}.viz-tip span{margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums;font-weight:600}
-.viz-wick{stroke:var(--flat);stroke-width:1}.viz-up{fill:var(--card);stroke:var(--flat);stroke-width:1}.viz-dn{fill:var(--flat)}
-.viz-start{stroke:var(--mute);stroke-dasharray:2 4}.viz-istop{stroke:var(--mute);stroke-width:1.2;stroke-dasharray:5 4}.viz-cstop{stroke:var(--warn);stroke-width:2;stroke-dasharray:4 3}
-.viz-win{stroke:var(--long);stroke-width:2}.viz-loss{stroke:var(--short);stroke-width:2}.viz-open{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
-.viz-long{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-short{fill:var(--short);stroke:var(--card);stroke-width:2}.viz-skip{fill:var(--card);stroke:var(--flat);stroke-width:1.5}
-.viz-xwin{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-xloss{fill:var(--short);stroke:var(--card);stroke-width:2}.viz-rl{fill:var(--ink);font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px}.viz-hit{cursor:pointer}
-@media (max-width:720px){main{padding:18px 12px 40px}.two{grid-template-columns:1fr}.vers{grid-template-columns:repeat(2,1fr);gap:10px}.ver .v{font-size:24px}.dirs{gap:6px}.coin{padding:8px 2px}.chip{padding:2px 7px;font-size:11.5px}.card{padding:14px;border-radius:14px}.hero{padding:14px 12px 10px}.hero .viz{min-height:240px}h1{font-size:20px}h1 small{display:block;margin:2px 0 0}.pos-grid{grid-template-columns:repeat(2,1fr);gap:8px}.pcard{padding:10px}.pcard .h b{font-size:15px}.pcard dl{font-size:12px;gap:2px 6px}.pcard dt{font-size:11px}.ver .d{display:none}}
-details.sub-t>summary{cursor:pointer;color:var(--accent);font-size:13px;margin:8px 0}
-.viz-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.viz-pills button{font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);background:transparent;border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
-.viz-pills button i{width:8px;height:8px;border-radius:50%;background:var(--c)}.viz-pills button small{font-weight:500;opacity:.7;font-family:var(--num)}.viz-pills button:hover{color:var(--ink);border-color:#3a475b}
-.viz-pills button[aria-pressed=true]{color:var(--ink);border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
-.viz-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px}.viz-head .hk{font-size:13px;font-weight:700;color:var(--c);border:1px solid var(--c);border-radius:6px;padding:0 7px}
-.viz-head .hv{font-family:var(--num);font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.viz-head .hm{color:var(--mute);font-size:12.5px}
-.viz-ctx{fill:none;stroke-width:1.4;stroke-opacity:.32;stroke-linejoin:round}.viz-focus{fill:none;stroke-width:2.6;stroke-linejoin:round;filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 0%,transparent))}
-.viz-dwin{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-dloss{fill:var(--short);stroke:var(--card);stroke-width:2}
-.viz-empty{fill:var(--mute);font-size:13px}.viz-pill{fill:#0b1220;font-size:11.5px;font-weight:700;font-family:var(--num)}.viz-ctxl{font-size:11px;font-weight:600;font-family:var(--num);fill-opacity:.75}
-.viz-ax{font-family:var(--num);font-size:10.5px}
-.viz-pre{fill:#000;fill-opacity:.1}
-.viz-cu{fill:var(--long);stroke:var(--long)}.viz-cd{fill:var(--short);stroke:var(--short)}.viz-cu.w,.viz-cd.w{stroke-width:1;fill:none}.viz-cu:not(.w),.viz-cd:not(.w){stroke-width:0;fill-opacity:.88}.viz-cu.w,.viz-cd.w{stroke-opacity:.8}
-.viz-ptag{fill:#2b3648}.viz-ptagt{fill:#fff;font-size:10.5px;font-weight:600;font-family:var(--num)}.viz-lastu{fill:var(--long)}.viz-lastd{fill:var(--short)}.viz-stoptag{fill:var(--warn)}
-.viz-lastu+text,.viz-lastd+text,.viz-stoptag+text{fill:#0b1220}
-.viz-z{stroke-width:1}.viz-z.win{fill:var(--long);fill-opacity:.13;stroke:var(--long);stroke-opacity:.35}.viz-z.loss{fill:var(--short);fill-opacity:.13;stroke:var(--short);stroke-opacity:.35}.viz-z.open{fill:var(--accent);fill-opacity:.12;stroke:var(--accent);stroke-opacity:.35}
-.viz-zhit{fill:transparent;stroke:none;cursor:pointer}.viz-istop{stroke:var(--short);stroke-opacity:.55;stroke-width:1.2;stroke-dasharray:4 4}
-.viz-path{stroke-width:1.5;stroke-dasharray:2 3}.viz-path.win{stroke:var(--long)}.viz-path.loss{stroke:var(--short)}
+/* 版本卡片 */
+.vers{display:grid;gap:12px;grid-template-columns:repeat(7,1fr);margin-bottom:20px}
+.ver{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:2px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.ver:hover{transform:translateY(-1px);border-color:var(--line2)}.ver.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 10px 24px -14px rgba(29,58,42,.55)}
+.ver .k{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute)}.ver .k b{color:var(--ink);font-size:14px;display:flex;align-items:center;gap:6px}.ver .k b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.ver .v{font-family:var(--num);font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.3}.ver .v.none{color:var(--line2)}
+.ver .spark{height:34px;margin:4px 0}.ver .spark svg{width:100%;height:100%;display:block}
+.ver .m{font-size:11.5px;color:var(--mute);font-family:var(--num)}.ver .m b{color:var(--ink2);font-weight:600}
+.sp-line{fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.sp-line.up{stroke:var(--long)}.sp-line.dn{stroke:var(--short)}.sp-zero{stroke:var(--line2);stroke-width:1;stroke-dasharray:2 3;vector-effect:non-scaling-stroke}.sp-flat{stroke:var(--line2);stroke-width:1.5;stroke-dasharray:2 4;vector-effect:non-scaling-stroke}
+/* 主區：曲線＋側欄 */
+.main{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(260px,1fr);gap:20px;margin-bottom:20px}.main .card{margin-bottom:0}.side{display:flex;flex-direction:column;gap:20px}
+.eq-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px}
+.eq-k{font-size:13px;font-weight:700;color:var(--ink);display:flex;gap:8px;align-items:baseline}.eq-k span{font-weight:400;color:var(--mute);font-size:12px}
+.eq-v{font-family:var(--num);font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin:2px 0}.eq-m{font-size:12.5px;color:var(--mute);font-family:var(--num);white-space:pre}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);background:transparent;border:0;border-radius:9px;padding:5px 11px;cursor:pointer;font-family:var(--num)}.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(20,32,26,.14)}
+.eq-grid{stroke:var(--line);stroke-width:1}.eq-zero{stroke:var(--line2);stroke-width:1;stroke-dasharray:4 4}.eq-ax{fill:var(--mute);font-size:11px;font-family:var(--num)}
+.eq-line{fill:none;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}.eq-line.up{stroke:var(--long)}.eq-line.dn{stroke:var(--short)}
+.eq-g1.up{stop-color:var(--long);stop-opacity:.22}.eq-g1.dn{stop-color:var(--short);stop-opacity:.2}.eq-g2{stop-color:var(--card);stop-opacity:0}
+.eq-end{stroke:var(--card);stroke-width:3}.eq-end.up{fill:var(--long)}.eq-end.dn{fill:var(--short)}
+.eq-bar.up{fill:var(--long);fill-opacity:.8}.eq-bar.dn{fill:var(--short);fill-opacity:.8}
+.eq-cross{stroke:var(--ink2);stroke-opacity:.25;stroke-width:1}.eq-dot{fill:var(--card);stroke:var(--ink);stroke-width:2}
+.eq-empty{fill:var(--ink2);font-size:15px;font-weight:600}.eq-empty2{fill:var(--mute);font-size:12.5px}
+.dirlist{list-style:none;margin:0;padding:0}.dirlist li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.dirlist li:last-child{border-bottom:0}.dirlist b{font-family:var(--num);font-size:14px;letter-spacing:.02em}
+.chip{display:inline-block;padding:2px 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}.chip.long{color:var(--long);background:color-mix(in srgb,var(--long) 12%,transparent)}.chip.short{color:var(--short);background:color-mix(in srgb,var(--short) 12%,transparent)}.chip.flat{color:var(--flat);background:color-mix(in srgb,var(--flat) 14%,transparent)}.chip.miss{color:var(--warn);border:1px dashed var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.coin{display:flex;flex-direction:column;align-items:center;gap:6px}
+.prog{font-family:var(--num);font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.prog small{font-size:14px;color:var(--mute);font-weight:500}
+.bar{height:8px;background:var(--card2);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:10px 0 12px}.bar i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.mini{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:0 0 6px;font-size:13px}.mini dt{color:var(--mute)}.mini dd{margin:0;text-align:right;font-family:var(--num);font-weight:600}
+/* 持倉 */
+.pos-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.pcard{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.pcard .h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.pcard .h b{font-family:var(--num);font-size:17px}
+.side-t{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px}.side-t.long{color:var(--long);background:color-mix(in srgb,var(--long) 12%,transparent)}.side-t.short{color:var(--short);background:color-mix(in srgb,var(--short) 12%,transparent)}
+.pcard dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px;font-family:var(--num)}.pcard dt{color:var(--mute);font-family:"Noto Sans TC",sans-serif}.pcard dd{margin:0;text-align:right}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.tag{font-size:11px;padding:1px 8px;border-radius:6px;background:var(--card);border:1px solid var(--line);color:var(--ink2);font-weight:600;display:inline-flex;align-items:center;gap:5px}.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--t)}
+/* 表格 */
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}td{font-family:var(--num)}td:first-child{font-family:inherit}
+th{color:var(--mute);font-weight:500;font-size:12px;background:var(--card2)}tr:hover td{background:color-mix(in srgb,var(--accent) 3%,transparent)}
+.scroll{overflow-x:auto;border-radius:12px;border:1px solid var(--line);margin:4px 0 10px;background:var(--card)}.scroll table tr:last-child td{border-bottom:0}
+svg{width:100%;height:auto}.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 8%,var(--card))}.note{color:var(--mute);font-size:12.5px;line-height:1.75}
+details.sub-t>summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;margin:8px 0}
+/* 價格圖（沿用第二版結構，改配色） */
+.viz{position:relative}.viz-grid{stroke:var(--line);stroke-width:1}.viz-ax{fill:var(--mute);font-size:10.5px;font-family:var(--num)}
+.viz-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+.viz-seg{display:inline-flex;flex-wrap:wrap;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}.viz-seg.vsel{margin-left:auto}
+.viz-seg button{font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);background:transparent;border:0;border-radius:9px;padding:5px 11px;cursor:pointer;font-family:var(--num)}.viz-seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(20,32,26,.14)}
+.viz-tip{position:absolute;pointer-events:none;background:var(--ink);color:#eef2ea;border-radius:12px;padding:9px 12px;font-size:12.5px;box-shadow:0 12px 30px -10px rgba(20,32,26,.5);min-width:160px;z-index:2}
+.viz-tip b{display:block;margin-bottom:4px;font-size:12px;color:#aab5a8;font-weight:500}.viz-tip div{display:flex;align-items:center;gap:6px}.viz-tip span{margin-left:auto;padding-left:14px;font-family:var(--num);font-weight:700}.viz-tip .pos{color:#7fd3a5}.viz-tip .neg{color:#f1a08a}
+.viz-cross{stroke:var(--ink2);stroke-opacity:.3;stroke-width:1;stroke-dasharray:3 3}.viz-pre{fill:var(--ink);fill-opacity:.035}
+.viz-cu{fill:var(--long);stroke:var(--long)}.viz-cd{fill:var(--short);stroke:var(--short)}.viz-cu.w,.viz-cd.w{stroke-width:1;fill:none;stroke-opacity:.75}.viz-cu:not(.w),.viz-cd:not(.w){stroke-width:0;fill-opacity:.85}
+.viz-ptag{fill:var(--ink)}.viz-ptagt{fill:#fff;font-size:10.5px;font-weight:600;font-family:var(--num)}.viz-lastu{fill:var(--long)}.viz-lastd{fill:var(--short)}.viz-stoptag{fill:var(--warn)}
+.viz-z{stroke-width:1}.viz-z.win{fill:var(--long);fill-opacity:.1;stroke:var(--long);stroke-opacity:.3}.viz-z.loss{fill:var(--short);fill-opacity:.1;stroke:var(--short);stroke-opacity:.3}.viz-z.open{fill:var(--s3);fill-opacity:.12;stroke:var(--s3);stroke-opacity:.35}
+.viz-zhit{fill:transparent;stroke:none;cursor:pointer}.viz-istop{stroke:var(--short);stroke-opacity:.5;stroke-width:1.2;stroke-dasharray:4 4}.viz-cstop{stroke:var(--warn);stroke-width:1.6;stroke-dasharray:5 3}
+.viz-path{stroke-width:1.4;stroke-dasharray:2 3}.viz-path.win{stroke:var(--long)}.viz-path.loss{stroke:var(--short)}
 .viz-x{stroke:var(--card);stroke-width:2}.viz-x.win{fill:var(--long)}.viz-x.loss{fill:var(--short)}
-.viz-rp.win{fill:var(--long)}.viz-rp.loss{fill:var(--short)}.viz-rpt{fill:#0b1220;font-size:10.5px;font-weight:700;font-family:var(--num)}
-.viz-seg.vsel{margin-left:auto}.viz-tip div.on{font-weight:700}.viz-tip b{display:block;margin-bottom:3px;font-family:var(--num);font-size:12px;color:var(--mute)}
-.viz-cross{stroke:#5b6a80;stroke-width:1;stroke-dasharray:3 3}
-@media (max-width:720px){.viz-seg.vsel{margin-left:0}.viz-head .hv{font-size:24px}}
+.viz-rp.win{fill:var(--long)}.viz-rp.loss{fill:var(--short)}.viz-rpt{fill:#fff;font-size:10.5px;font-weight:700;font-family:var(--num)}
+.viz-long{fill:var(--long);stroke:var(--card);stroke-width:1.5}.viz-short{fill:var(--short);stroke:var(--card);stroke-width:1.5}.viz-skip{fill:var(--card);stroke:var(--flat);stroke-width:1.5}
+@media (max-width:1000px){.vers{grid-template-columns:repeat(4,1fr)}.main{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}}
+@media (max-width:640px){main{padding:20px 14px 44px}.vers{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 -14px 18px;padding:2px 14px 6px;scrollbar-width:none}.vers::-webkit-scrollbar{display:none}.ver{flex:0 0 46%;scroll-snap-align:start}.ver .v{font-size:21px}.side{grid-template-columns:1fr}.card{padding:16px;border-radius:16px}.eq-v{font-size:32px}.eq-m{white-space:normal}
+.pos-grid{grid-template-columns:repeat(2,1fr);gap:8px}.pcard{padding:11px}.pcard .h b{font-size:15px}.pcard dl{font-size:12px;gap:2px 6px}.viz-seg.vsel{margin-left:0}h1{font-size:20px}}
 </style></head><body><main>
-<header class="top"><div><h1>趨勢領航<small>實盤追蹤・BingX 永續 4H・2026-12-08 起</small></h1></div><div class="upd">更新 ${esc(latest?.runAt || '—')}</div></header>
+<header class="top"><div class="brand"><div class="logo">趨</div><div><h1>趨勢領航</h1><p class="sub">實盤追蹤・BingX 永續 4H・2026-12-08 起・R 已扣手續費／資金費／滑價</p></div></div><div class="upd">更新 ${esc(latest?.runAt || '—')}</div></header>
 ${alarm ? `<div class="card alarm"><b>累計已虧到 ${total.toFixed(1)}R，達到 −15R 停下檢查門檻：先暫停照策略下單，等月度檢討。</b></div>` : ''}
 ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${esc(latest.errors.join('；'))}</div>` : ''}
-<div class="vers">${VCARDS.map(([k, desc, S], i) => `<div class="ver" style="--c:var(--s${i + 1})"><div class="k"><b>${k}</b><span>${S.n} 筆已結束</span></div><div class="v ${S.n ? (S.total >= 0 ? 'pos' : 'neg') : ''}">${fmtR(S.total)}</div><div class="m"><span>勝率 <b>${S.win == null ? '—' : Math.round(S.win * 100) + '%'}</b></span><span>平均 <b>${fmtR(S.avg)}</b></span><span>持倉 <b>${S.open}</b></span></div><div class="d">${esc(desc)}</div></div>`).join('')}</div>
-<section class="card hero"><h2>各版本累計 R <small>點版本切換主角，其他版本是淡線</small></h2><div class="viz" id="viz-cum"></div><p class="note">每一版都從 2026-12-08 起算，R 已扣手續費、資金費、滑價；被過濾掉的訊號不算。樣本還很少，線的高低現在主要反映運氣。</p></section>
-<section class="card"><h2>持倉中 <small>${openCards.length} 張單・標籤是持有這張單的版本</small></h2>${openCards.length ? `<div class="pos-grid">${openCards.map((o) => `<div class="pcard" style="--c:${o.d === '多' ? 'var(--long)' : 'var(--short)'}"><div class="h"><b>${esc(o.c)}</b><span class="side ${o.d === '多' ? 'long' : 'short'}">${o.d === '多' ? '做多' : '做空'}</span></div><dl><dt>進場</dt><dd>${esc(o.ep)}</dd><dt>初始停損</dt><dd>${esc(o.is)}</dd><dt>目前停損</dt><dd>${esc(o.cs || '—')}</dd><dt>進場時間</dt><dd>${esc(o.e)}</dd></dl><div class="tags">${o.vers.map((v) => `<span class="tag" style="--t:var(--s${VKEYS.indexOf(v) + 1})">${v}</span>`).join('')}</div></div>`).join('')}</div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
-<div class="two row">
-<section class="card"><h2>今日方向 <small>v1 台灣 20:00 檢查進場</small></h2><div class="dirs">${COINS.map((c) => `<div class="coin"><b>${c}</b>${chip(today[c])}</div>`).join('')}</div></section>
-<section class="card"><h2>v1 樣本進度 <small>${closed.length} / 50 筆</small></h2><div class="bar"><i style="width:${(progress * 100).toFixed(0)}%"></i></div><p class="note">平均每筆 ${fmtR(avg)}（回測 +${BACKTEST.avg}R）・勝率 ${win == null ? '—' : Math.round(win * 100) + '%'}（回測約 ${Math.round(BACKTEST.win * 100)}%）・每筆風險 0.5% 時 ≈ 帳戶 ${total >= 0 ? '+' : ''}${(total * 0.5).toFixed(1)}%。勝率約 38% 的策略，連虧 5～6 筆很正常；50 筆前不要因為短期表現改規則。</p></section>
+<div class="vers">${VCARDS.map(([k, desc, S], i) => `<div class="ver" role="button" tabindex="0" data-k="${k}" title="${esc(desc)}" style="--c:var(--s${i + 1})"><div class="k"><b>${k}</b><span>${S.n} 筆</span></div><div class="v ${S.n ? (S.total >= 0 ? 'pos' : 'neg') : 'none'}">${S.n ? fmtR(S.total) : '—'}</div><div class="spark"></div><div class="m">勝率 <b>${S.win == null ? '—' : Math.round(S.win * 100) + '%'}</b>・持倉 <b>${S.open}</b></div></div>`).join('')}</div>
+<div class="main">
+<section class="card"><div class="viz" id="viz-cum"></div><p class="note">橫軸是第幾筆交易（依出場順序），下方長條是每一筆的 R。點上方版本卡片也能切換。樣本還很少，現在的高低主要反映運氣。</p></section>
+<aside class="side">
+<section class="card"><h2>今日方向 <small>v1 台灣 20:00 檢查</small></h2><ul class="dirlist">${COINS.map((c) => `<li><b>${c}</b>${chip(today[c])}</li>`).join('')}</ul></section>
+<section class="card"><h2>v1 樣本進度</h2><div class="prog">${closed.length}<small> / 50 筆</small></div><div class="bar"><i style="width:${(progress * 100).toFixed(0)}%"></i></div><dl class="mini"><dt>平均每筆</dt><dd>${fmtR(avg)}<span class="note">（回測 +${BACKTEST.avg}R）</span></dd><dt>勝率</dt><dd>${win == null ? '—' : Math.round(win * 100) + '%'}<span class="note">（回測 ${Math.round(BACKTEST.win * 100)}%）</span></dd><dt>每筆風險 0.5% 時</dt><dd>帳戶 ${total >= 0 ? '+' : ''}${(total * 0.5).toFixed(1)}%</dd></dl><p class="note">勝率約 38% 的策略連虧 5～6 筆很正常；50 筆前不要因短期表現改規則。</p></section>
+</aside>
 </div>
+<section class="card"><h2>持倉中 <small>${openCards.length} 張單・標籤是持有這張單的版本</small></h2>${openCards.length ? `<div class="pos-grid">${openCards.map((o) => `<div class="pcard"><div class="h"><b>${esc(o.c)}</b><span class="side-t ${o.d === '多' ? 'long' : 'short'}">${o.d === '多' ? '做多' : '做空'}</span></div><dl><dt>進場</dt><dd>${esc(o.ep)}</dd><dt>初始停損</dt><dd>${esc(o.is)}</dd><dt>目前停損</dt><dd>${esc(o.cs || '—')}</dd><dt>進場時間</dt><dd>${esc(o.e.slice(5))}</dd></dl><div class="tags">${o.vers.map((v) => `<span class="tag" style="--t:var(--s${VKEYS.indexOf(v) + 1})">${v}</span>`).join('')}</div></div>`).join('')}</div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
 <section class="card"><h2>價格圖與進出場 <small>4H</small></h2><div class="viz" id="viz-px"></div></section>
 <section class="card"><h2>v1 交易紀錄</h2>${trades.length ? `<div class="scroll"><table><tr><th>進場時間</th><th>幣種</th><th>方向</th><th>進場價</th><th>初始停損</th><th>狀態</th><th>出場時間</th><th>出場價</th><th>R</th><th>備註</th></tr>${[...trades].reverse().map((t) => { const r = t['R(扣全部成本)']; return `<tr><td>${esc(t['進場時間'])}</td><td>${esc(t['幣種'])}</td><td class="${t['方向'] === '多' ? 'pos' : 'neg'}">${esc(t['方向'])}</td><td>${esc(t['進場價'])}</td><td>${esc(t['初始停損'])}</td><td>${esc(t['狀態'])}</td><td>${esc(t['出場時間'])}</td><td>${esc(t['出場價'])}</td><td class="${r === '' ? '' : +r >= 0 ? 'pos' : 'neg'}">${r === '' ? '' : fmtR(+r)}</td><td>${esc(t['備註'])}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">還沒有交易。第一筆會在方向符合的那天 20:00 出現。</div>'}</section>
 <section class="card"><h2>最近 14 天方向</h2><div class="scroll"><table><tr><th>日期</th>${COINS.map((c) => `<th>${c}</th>`).join('')}</tr>${[...days].reverse().map((d) => { const r = dmap.get(d); return `<tr><td>${d}</td>${COINS.map((c) => `<td>${chip(r?.[c])}</td>`).join('')}</tr>`; }).join('')}</table></div><p class="note">「沒記到」代表那天自動更新沒有跑到；交易會在下次執行時自動補上，只有方向會缺。</p></section>
