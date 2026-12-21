@@ -92,28 +92,31 @@ function vizClient() {
     const draw = () => {
       W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 300 : 400; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.replaceChildren();
-      const on = series.filter((s) => s.on);
-      const ys = [0, ...on.flatMap((s) => s.pts.map((p) => p.y))]; let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 2) { hi += 1; lo -= 1; }
-      const t0 = V.start, t1 = V.now, X = (t) => L + (t - t0) / (t1 - t0) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
-      for (const v of nice(lo, hi)) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: v === 0 ? 'viz-zero' : 'viz-grid' }, svg); el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', class: 'viz-ax' }, svg).textContent = (v > 0 ? '+' : '') + v + 'R'; }
-      const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 6)));
+      // 2026-12-22 改版：沒有交易的版本不畫（另外註明）、完全相同的線合併、階梯線（R 在出場那刻才實現）＋出場點
+      const on = series.filter((s) => s.on && s.n > 0), empty = series.filter((s) => s.n === 0).map((s) => s.key);
+      const groups = []; for (const s of on) { const k = JSON.stringify(s.pts); let g = groups.find((x) => x.k === k); if (!g) groups.push((g = { k, ss: [], pts: s.pts, last: s.last })); g.ss.push(s); }
+      const ys = [0, ...on.flatMap((s) => s.pts.map((p) => p.y))]; let lo = Math.min(...ys), hi = Math.max(...ys); const pad = Math.max(0.5, (hi - lo) * 0.12); hi += pad; lo -= pad;
+      const RR = W < 560 ? 116 : 124;
+      const t0 = V.start, t1 = V.now, X = (t) => L + (t - t0) / (t1 - t0) * (W - L - RR), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+      for (const v of nice(lo, hi, W < 560 ? 4 : 6)) { el('line', { x1: L, x2: W - RR, y1: Y(v), y2: Y(v), class: v === 0 ? 'viz-zero' : 'viz-grid' }, svg); el('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end', class: 'viz-ax' }, svg).textContent = (v > 0 ? '+' : '') + v + 'R'; }
+      const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 7)));
       for (let t = t0; t <= t1; t += days * 86400) el('text', { x: X(t), y: H - 8, 'text-anchor': 'middle', class: 'viz-ax' }, svg).textContent = tw(t);
-      for (const s of on) {
-        let d = ''; s.pts.forEach((p, i) => { d += i ? `H${X(p.t).toFixed(1)}V${Y(p.y).toFixed(1)}` : `M${X(p.t).toFixed(1)},${Y(p.y).toFixed(1)}`; }); d += `H${X(t1).toFixed(1)}`;
-        el('path', { d, class: 'viz-line', stroke: s.color }, svg);
-      }
-      // 右端標籤（避免重疊）
-      const labs = on.map((s) => ({ s, y: Y(s.last) })).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
+      const path = (g) => { let d = ''; g.pts.forEach((p, i) => { d += i ? `H${X(p.t).toFixed(1)}V${Y(p.y).toFixed(1)}` : `M${X(p.t).toFixed(1)},${Y(p.y).toFixed(1)}`; }); return d + `H${X(t1).toFixed(1)}`; };
+      for (const g of groups) g.ss.forEach((s, j) => el('path', { d: path(g), class: 'viz-line', stroke: s.color, ...(j ? { 'stroke-dasharray': `8 ${8 * g.ss.length - 8}`, 'stroke-dashoffset': -8 * j } : {}) }, svg));
+      for (const g of groups) for (const p of g.pts.slice(1)) el('circle', { cx: X(p.t), cy: Y(p.y), r: 3.2, fill: g.ss[0].color, stroke: 'var(--card)', 'stroke-width': 1.5 }, svg);
+      if (empty.length) el('text', { x: L + 6, y: T + 12, class: 'viz-ax' }, svg).textContent = `${empty.join('、')}：還沒有已結束的交易（未畫線）`;
+      // 右端標籤（相同的線合併成一個，避免重疊）
+      const labs = groups.map((g) => ({ g, y: Y(g.last) })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 18) labs[i].y = labs[i - 1].y + 18;
       const over = labs.length ? labs[labs.length - 1].y - (H - B) : 0; if (over > 0) labs.forEach((l) => (l.y -= over));
-      for (const l of labs) { el('line', { x1: W - R + 4, x2: W - R + 14, y1: l.y, y2: l.y, stroke: l.s.color, 'stroke-width': 3, 'stroke-linecap': 'round' }, svg); el('text', { x: W - R + 18, y: l.y + 4, class: 'viz-end' }, svg).textContent = `${l.s.key} ${fR(l.s.last)}`; }
+      for (const l of labs) { const x0 = W - RR + 8; l.g.ss.forEach((s, j) => el('circle', { cx: x0 + j * 7, cy: l.y, r: 3.5, fill: s.color }, svg)); el('text', { x: x0 + l.g.ss.length * 7 + 4, y: l.y + 4, class: 'viz-end' }, svg).textContent = `${l.g.ss.map((s) => s.key).join('・')} ${fR(l.g.last)}`; }
       const cross = el('line', { y1: T, y2: H - B, class: 'viz-cross', visibility: 'hidden' }, svg);
-      const hit = el('rect', { x: L, y: 0, width: W - L - R, height: H, fill: 'transparent' }, svg);
+      const hit = el('rect', { x: L, y: 0, width: W - L - RR, height: H, fill: 'transparent' }, svg);
       const move = (ev) => {
-        const p = svgPt(svg, ev); const t = t0 + (p.x - L) / (W - L - R) * (t1 - t0); if (t < t0 || t > t1) return leave();
+        const p = svgPt(svg, ev); const t = t0 + (p.x - L) / (W - L - RR) * (t1 - t0); if (t < t0 || t > t1) return leave();
         cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x); cross.setAttribute('visibility', 'visible');
-        const rows = on.map((s) => { let y = 0; for (const q of s.pts) if (q.t <= t) y = q.y; return { s, y }; }).sort((a, b) => b.y - a.y);
-        tp.innerHTML = `<b>${twFull(t)}</b>` + rows.map((r) => `<div><i style="background:${r.s.color}"></i>${r.s.key}<span>${fR(r.y)}</span></div>`).join('');
+        const rows = groups.map((g) => { let y = 0; for (const q of g.pts) if (q.t <= t) y = q.y; return { g, y }; }).sort((a, b) => b.y - a.y);
+        tp.innerHTML = `<b>${twFull(t)}</b>` + rows.map((r) => `<div>${r.g.ss.map((s) => `<i style="background:${s.color}"></i>`).join('')}${r.g.ss.map((s) => s.key).join('・')}<span>${fR(r.y)}</span></div>`).join('');
         place(tp, box, p.px, p.py + legend.offsetHeight);
       };
       const leave = () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); };
@@ -121,7 +124,7 @@ function vizClient() {
     };
     for (const s of series) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'viz-key'; b.setAttribute('aria-pressed', 'true'); b.title = s.desc;
-      b.innerHTML = `<i style="background:${s.color}"></i>${s.key}<small>${s.n} 筆</small>`;
+      b.innerHTML = `<i style="background:${s.color}"></i>${s.key}<small>${s.n} 筆</small>`; if (!s.n) { b.disabled = true; b.classList.add('none'); }
       b.onclick = () => { if (series.filter((x) => x.on).length === 1 && s.on) return; s.on = !s.on; b.setAttribute('aria-pressed', String(s.on)); draw(); };
       legend.appendChild(b);
     }
@@ -246,11 +249,11 @@ svg{width:100%;height:auto}
 .alarm{border-color:var(--short);background:color-mix(in srgb,var(--short) 14%,var(--card))}.note{color:var(--mute);font-size:12.5px;line-height:1.7}
 .two{display:grid;gap:18px;grid-template-columns:1fr 1fr}.two>.card{margin-bottom:0}.row{margin-bottom:18px}
 details.card>summary{cursor:pointer;list-style:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}details.card>summary::before{content:"▸";color:var(--accent);transition:transform .15s}details.card[open]>summary::before{transform:rotate(90deg)}details.card[open]>summary{margin-bottom:14px}
-.viz{position:relative}.viz-grid{stroke:var(--line);stroke-width:1}.viz-zero{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}.viz-ax{fill:var(--mute);font-size:11px}
-.viz-line{fill:none;stroke-width:2.4;stroke-linejoin:round}.viz-end{fill:var(--ink);font-size:12px;font-weight:600}.viz-cross{stroke:var(--mute);stroke-width:1}
+.viz{position:relative}.viz-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 4}.viz-zero{stroke:#3d4b60;stroke-width:1.2}.viz-ax{fill:var(--mute);font-size:11px}
+.viz-line{fill:none;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}.viz-end{fill:var(--ink);font-size:12px;font-weight:600}.viz-cross{stroke:var(--mute);stroke-width:1}
 .viz-legend,.viz-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
 .viz-key,.viz-seg button,.viz-controls select{font:inherit;font-size:12.5px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:3px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.viz-key i,.viz-tip i{display:inline-block;width:12px;height:4px;border-radius:2px}.viz-key small{color:var(--mute)}.viz-key[aria-pressed=false]{opacity:.4}.viz-key[aria-pressed=false] i{background:var(--line)!important}
+.viz-key i,.viz-tip i{display:inline-block;width:12px;height:4px;border-radius:2px}.viz-tip i+i{margin-left:-2px}.viz-key small{color:var(--mute)}.viz-key.none{opacity:.35;cursor:default}.viz-key[aria-pressed=false]{opacity:.4}.viz-key[aria-pressed=false] i{background:var(--line)!important}
 .viz-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.viz-seg button[aria-pressed=true]{background:var(--accent);color:#0b1220;border-color:var(--accent);font-weight:600}.viz-controls select{border-radius:8px;padding:4px 8px;max-width:100%}
 .viz-tip{position:absolute;pointer-events:none;background:#0b111b;border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.45);min-width:150px;z-index:2}
 .viz-tip div{display:flex;align-items:center;gap:6px}.viz-tip span{margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums;font-weight:600}
