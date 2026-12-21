@@ -76,118 +76,145 @@ function vizClient() {
   const place = (t, box, x, y) => { const bw = box.clientWidth; t.hidden = false; const w = t.offsetWidth; t.style.left = Math.max(4, Math.min(bw - w - 4, x + 14)) + 'px'; t.style.top = Math.max(0, y - t.offsetHeight - 10) + 'px'; };
   const svgPt = (svg, ev) => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: (ev.clientX - r.left) * vb.width / r.width, y: (ev.clientY - r.top) * vb.height / r.height, px: ev.clientX - r.left, py: ev.clientY - r.top }; };
 
-  // ── 1. 各版本累計 R ──────────────────────────────────────────────
+  // ── 1. 各版本累計 R（2026-12-22 改版：選一個版本當主角＝粗線＋漸層面積＋每筆出場點；其他版本淡線當背景）──
   (() => {
     const box = document.getElementById('viz-cum'); if (!box) return;
     const series = V.versions.map((v, i) => {
       const closed = v.trades.filter((t) => t.st === '已出場' && t.r != null).sort((a, b) => a.x - b.x);
       let y = 0; const pts = [{ t: V.start, y: 0 }];
       for (const t of closed) { y += t.r; const q = pts[pts.length - 1]; if (q.t === t.x) q.y = +y.toFixed(2); else pts.push({ t: t.x, y: +y.toFixed(2) }); }
-      return { key: v.key, desc: v.desc, color: `var(--s${i + 1})`, pts, last: y, n: closed.length, on: true };
+      return { key: v.key, desc: v.desc, color: `var(--s${i + 1})`, pts, last: y, n: closed.length, wins: closed.filter((t) => t.r > 0).length };
     });
-    const legend = document.createElement('div'); legend.className = 'viz-legend'; box.appendChild(legend);
+    let focus = (series.find((s) => s.key === 'v1' && s.n) || series.find((s) => s.n) || series[0]).key;
+    const legend = document.createElement('div'); legend.className = 'viz-pills'; box.appendChild(legend);
+    const head = document.createElement('div'); head.className = 'viz-head'; box.appendChild(head);
     const svg = el('svg', { role: 'img', 'aria-label': '各版本累計 R 曲線' }, box);
     const tp = tip(box);
-    let W = 760, H = 400; const L = 40, R = 92, T = 14, B = 28;
+    let W = 760, H = 380; const L = 46, T = 16, B = 30;
+    const stepPath = (s, X, Y, t1) => { let d = ''; s.pts.forEach((p, i) => { d += i ? `H${X(p.t).toFixed(1)}V${Y(p.y).toFixed(1)}` : `M${X(p.t).toFixed(1)},${Y(p.y).toFixed(1)}`; }); return d + `H${X(t1).toFixed(1)}`; };
     const draw = () => {
-      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 300 : 400; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      svg.replaceChildren();
-      // 2026-12-22 改版：沒有交易的版本不畫（另外註明）、完全相同的線合併、階梯線（R 在出場那刻才實現）＋出場點
-      const on = series.filter((s) => s.on && s.n > 0), empty = series.filter((s) => s.n === 0).map((s) => s.key);
-      const groups = []; for (const s of on) { const k = JSON.stringify(s.pts); let g = groups.find((x) => x.k === k); if (!g) groups.push((g = { k, ss: [], pts: s.pts, last: s.last })); g.ss.push(s); }
-      const ys = [0, ...on.flatMap((s) => s.pts.map((p) => p.y))]; let lo = Math.min(...ys), hi = Math.max(...ys); const pad = Math.max(0.5, (hi - lo) * 0.12); hi += pad; lo -= pad;
-      const RR = W < 560 ? 116 : 124;
-      const t0 = V.start, t1 = V.now, X = (t) => L + (t - t0) / (t1 - t0) * (W - L - RR), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
-      for (const v of nice(lo, hi, W < 560 ? 4 : 6)) { el('line', { x1: L, x2: W - RR, y1: Y(v), y2: Y(v), class: v === 0 ? 'viz-zero' : 'viz-grid' }, svg); el('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end', class: 'viz-ax' }, svg).textContent = (v > 0 ? '+' : '') + v + 'R'; }
+      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 280 : 380; const RR = W < 560 ? 84 : 96; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.replaceChildren(); tp.hidden = true;
+      [...legend.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === focus)));
+      const F = series.find((s) => s.key === focus), live = series.filter((s) => s.n > 0);
+      head.innerHTML = `<span class="hk" style="--c:${F.color}">${F.key}</span><span class="hv ${F.n ? (F.last >= 0 ? 'pos' : 'neg') : ''}">${F.n ? fR(F.last) : '—'}</span><span class="hm">${F.n} 筆已結束・勝率 ${F.n ? Math.round(F.wins / F.n * 100) + '%' : '—'}・${F.desc}</span>`;
+      const ys = [0, ...live.flatMap((s) => s.pts.map((p) => p.y))]; let lo = Math.min(...ys), hi = Math.max(...ys); const pad = Math.max(0.6, (hi - lo) * 0.14); hi += pad; lo -= pad;
+      const t0 = V.start, t1 = V.now, X = (t) => L + (t - t0) / (t1 - t0) * (W - L - RR), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), Y0 = Y(0);
+      const defs = el('defs', {}, svg);
+      const grad = (id, y1, y2, c, a1, a2) => { const g = el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1, y2 }, defs); el('stop', { offset: 0, 'stop-color': c, 'stop-opacity': a1 }, g); el('stop', { offset: 1, 'stop-color': c, 'stop-opacity': a2 }, g); };
+      grad('cumUp', T, Y0, 'var(--long)', 0.32, 0.02); grad('cumDn', Y0, H - B, 'var(--short)', 0.02, 0.32);
+      const cpU = el('clipPath', { id: 'cumCU' }, defs); el('rect', { x: 0, y: 0, width: W, height: Y0 }, cpU);
+      const cpD = el('clipPath', { id: 'cumCD' }, defs); el('rect', { x: 0, y: Y0, width: W, height: H }, cpD);
+      for (const v of nice(lo, hi, W < 560 ? 4 : 6)) { if (v !== 0) el('line', { x1: L, x2: W - RR, y1: Y(v), y2: Y(v), class: 'viz-grid' }, svg); el('text', { x: L - 10, y: Y(v) + 4, 'text-anchor': 'end', class: 'viz-ax' }, svg).textContent = (v > 0 ? '+' : '') + v + 'R'; }
       const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 7)));
       for (let t = t0; t <= t1; t += days * 86400) el('text', { x: X(t), y: H - 8, 'text-anchor': 'middle', class: 'viz-ax' }, svg).textContent = tw(t);
-      const path = (g) => { let d = ''; g.pts.forEach((p, i) => { d += i ? `H${X(p.t).toFixed(1)}V${Y(p.y).toFixed(1)}` : `M${X(p.t).toFixed(1)},${Y(p.y).toFixed(1)}`; }); return d + `H${X(t1).toFixed(1)}`; };
-      for (const g of groups) g.ss.forEach((s, j) => el('path', { d: path(g), class: 'viz-line', stroke: s.color, ...(j ? { 'stroke-dasharray': `8 ${8 * g.ss.length - 8}`, 'stroke-dashoffset': -8 * j } : {}) }, svg));
-      for (const g of groups) for (const p of g.pts.slice(1)) el('circle', { cx: X(p.t), cy: Y(p.y), r: 3.2, fill: g.ss[0].color, stroke: 'var(--card)', 'stroke-width': 1.5 }, svg);
-      if (empty.length) el('text', { x: L + 6, y: T + 12, class: 'viz-ax' }, svg).textContent = `${empty.join('、')}：還沒有已結束的交易（未畫線）`;
-      // 右端標籤（相同的線合併成一個，避免重疊）
-      const labs = groups.map((g) => ({ g, y: Y(g.last) })).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 18) labs[i].y = labs[i - 1].y + 18;
-      const over = labs.length ? labs[labs.length - 1].y - (H - B) : 0; if (over > 0) labs.forEach((l) => (l.y -= over));
-      for (const l of labs) { const x0 = W - RR + 8; l.g.ss.forEach((s, j) => el('circle', { cx: x0 + j * 7, cy: l.y, r: 3.5, fill: s.color }, svg)); el('text', { x: x0 + l.g.ss.length * 7 + 4, y: l.y + 4, class: 'viz-end' }, svg).textContent = `${l.g.ss.map((s) => s.key).join('・')} ${fR(l.g.last)}`; }
+      // 背景：其他版本淡線
+      for (const s of live) if (s.key !== focus) el('path', { d: stepPath(s, X, Y, t1), class: 'viz-ctx', stroke: s.color }, svg);
+      el('line', { x1: L, x2: W - RR, y1: Y0, y2: Y0, class: 'viz-zero' }, svg);
+      // 主角
+      if (F.n) {
+        const area = stepPath(F, X, Y, t1) + `V${Y0.toFixed(1)}H${X(t0).toFixed(1)}Z`;
+        el('path', { d: area, fill: 'url(#cumUp)', 'clip-path': 'url(#cumCU)' }, svg); el('path', { d: area, fill: 'url(#cumDn)', 'clip-path': 'url(#cumCD)' }, svg);
+        el('path', { d: stepPath(F, X, Y, t1), class: 'viz-focus', stroke: F.color }, svg);
+        F.pts.slice(1).forEach((p, i) => el('circle', { cx: X(p.t), cy: Y(p.y), r: 4, class: p.y >= F.pts[i].y ? 'viz-dwin' : 'viz-dloss' }, svg));
+      } else el('text', { x: (L + W - RR) / 2, y: Y0 - 14, 'text-anchor': 'middle', class: 'viz-empty' }, svg).textContent = `${F.key} 還沒有已結束的交易`;
+      // 右端標籤：主角用色塊、其他用小字
+      const labs = live.map((s) => ({ s, y: Y(s.last), f: s.key === focus })); if (!F.n) labs.push({ s: F, y: Y0, f: true });
+      const uniq = []; for (const l of labs.sort((a, b) => a.y - b.y || b.f - a.f)) { const same = uniq.find((u) => Math.abs(u.s.last - l.s.last) < 1e-9 && u.s.n && l.s.n); if (same) { same.keys.push(l.s.key); same.f ||= l.f; } else uniq.push({ ...l, keys: [l.s.key] }); }
+      for (let i = 1; i < uniq.length; i++) if (uniq[i].y - uniq[i - 1].y < 20) uniq[i].y = uniq[i - 1].y + 20;
+      const over = uniq.length ? uniq[uniq.length - 1].y - (H - B) : 0; if (over > 0) uniq.forEach((l) => (l.y -= over));
+      for (const l of uniq) {
+        const txt = (W < 560 && !l.f) ? l.keys.join('・') : `${l.keys.join('・')} ${l.s.n ? fR(l.s.last) : ''}`.trim(), x0 = W - RR + 6;
+        if (l.f) { const w = Math.min(RR - 8, txt.length * 6.6 + 14); el('rect', { x: x0, y: l.y - 10, width: w, height: 20, rx: 10, fill: F.color }, svg); el('text', { x: x0 + w / 2, y: l.y + 4, 'text-anchor': 'middle', class: 'viz-pill' }, svg).textContent = txt; }
+        else el('text', { x: x0 + 4, y: l.y + 4, class: 'viz-ctxl', fill: l.s.color }, svg).textContent = txt;
+      }
       const cross = el('line', { y1: T, y2: H - B, class: 'viz-cross', visibility: 'hidden' }, svg);
       const hit = el('rect', { x: L, y: 0, width: W - L - RR, height: H, fill: 'transparent' }, svg);
-      const move = (ev) => {
+      const leave = () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+      hit.addEventListener('pointermove', (ev) => {
         const p = svgPt(svg, ev); const t = t0 + (p.x - L) / (W - L - RR) * (t1 - t0); if (t < t0 || t > t1) return leave();
         cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x); cross.setAttribute('visibility', 'visible');
-        const rows = groups.map((g) => { let y = 0; for (const q of g.pts) if (q.t <= t) y = q.y; return { g, y }; }).sort((a, b) => b.y - a.y);
-        tp.innerHTML = `<b>${twFull(t)}</b>` + rows.map((r) => `<div>${r.g.ss.map((s) => `<i style="background:${s.color}"></i>`).join('')}${r.g.ss.map((s) => s.key).join('・')}<span>${fR(r.y)}</span></div>`).join('');
-        place(tp, box, p.px, p.py + legend.offsetHeight);
-      };
-      const leave = () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); };
-      hit.addEventListener('pointermove', move); hit.addEventListener('pointerleave', leave);
+        const rows = live.map((s) => { let y = 0; for (const q of s.pts) if (q.t <= t) y = q.y; return { s, y }; }).sort((a, b) => b.y - a.y);
+        tp.innerHTML = `<b>${twFull(t)}</b>` + rows.map((r) => `<div class="${r.s.key === focus ? 'on' : ''}"><i style="background:${r.s.color}"></i>${r.s.key}<span>${fR(r.y)}</span></div>`).join('');
+        place(tp, box, p.px, p.py + legend.offsetHeight + head.offsetHeight);
+      });
+      hit.addEventListener('pointerleave', leave);
     };
     for (const s of series) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'viz-key'; b.setAttribute('aria-pressed', 'true'); b.title = s.desc;
-      b.innerHTML = `<i style="background:${s.color}"></i>${s.key}<small>${s.n} 筆</small>`; if (!s.n) { b.disabled = true; b.classList.add('none'); }
-      b.onclick = () => { if (series.filter((x) => x.on).length === 1 && s.on) return; s.on = !s.on; b.setAttribute('aria-pressed', String(s.on)); draw(); };
-      legend.appendChild(b);
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.k = s.key; b.title = s.desc; b.style.setProperty('--c', s.color);
+      b.innerHTML = `<i></i>${s.key}<small>${s.n}</small>`; b.onclick = () => { focus = s.key; draw(); }; legend.appendChild(b);
     }
     draw(); let rz; let lastW = box.clientWidth; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (box.clientWidth !== lastW) { lastW = box.clientWidth; draw(); } }, 150); });
   })();
 
-  // ── 2. 價格圖 + 進出場 ───────────────────────────────────────────
+  // ── 2. 價格圖 + 進出場（2026-12-22 改版：紅綠 K 棒、每筆交易畫成「進場→出場」色塊、R 標籤、十字線價格）──
   (() => {
     const box = document.getElementById('viz-px'); if (!box) return;
     const coins = Object.keys(V.prices); if (!coins.length) { box.textContent = '還沒有價格資料（下次自動更新後出現）。'; return; }
     const state = { coin: coins[0], ver: V.defaultVer };
     const bar = document.createElement('div'); bar.className = 'viz-controls'; box.appendChild(bar);
-    const coinGrp = document.createElement('div'); coinGrp.className = 'viz-seg'; coinGrp.setAttribute('role', 'group'); coinGrp.setAttribute('aria-label', '幣種'); bar.appendChild(coinGrp);
-    for (const c of coins) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { state.coin = c; draw(); }; coinGrp.appendChild(b); }
-    const sel = document.createElement('select'); sel.setAttribute('aria-label', '版本'); for (const v of V.versions) { const o = document.createElement('option'); o.value = v.key; o.textContent = `${v.key}・${v.desc}`; sel.appendChild(o); } sel.value = state.ver; sel.onchange = () => { state.ver = sel.value; draw(); }; bar.appendChild(sel);
+    const mk = (label, items, get, set, cls) => { const g = document.createElement('div'); g.className = 'viz-seg ' + (cls || ''); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); for (const [k, txt, title] of items) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = txt; if (title) b.title = title; b.onclick = () => { set(k); draw(); }; g.appendChild(b); } bar.appendChild(g); return () => [...g.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === get()))); };
+    const syncC = mk('幣種', coins.map((c) => [c, c]), () => state.coin, (k) => (state.coin = k));
+    const syncV = mk('版本', V.versions.map((v) => [v.key, v.key, v.desc]), () => state.ver, (k) => (state.ver = k), 'vsel');
     const svg = el('svg', { role: 'img' }, box);
     const note = document.createElement('p'); note.className = 'note'; box.appendChild(note);
     const tp = tip(box);
-    let W = 760, H = 340; const L = 8, R = 64, T = 14, B = 28;
+    let W = 760, H = 420; const L = 6, T = 14, B = 30;
     const draw = () => {
-      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 300 : 340; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      [...coinGrp.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === state.coin)));
-      svg.replaceChildren(); tp.hidden = true;
+      W = Math.max(320, Math.round(box.clientWidth)); H = W < 560 ? 330 : 430; const RR = W < 560 ? 62 : 74; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      syncC(); syncV(); svg.replaceChildren(); tp.hidden = true;
       const K = V.prices[state.coin]; const ver = V.versions.find((v) => v.key === state.ver);
       const trades = ver.trades.filter((t) => t.c === state.coin);
       svg.setAttribute('aria-label', `${state.coin} 4H 價格與 ${state.ver} 進出場`);
-      const step = 4 * 3600, t0 = K[0][0], t1 = K[K.length - 1][0] + step;
+      const step = 4 * 3600, t0 = K[0][0], t1 = K[K.length - 1][0] + step, last = K[K.length - 1];
       let lo = Math.min(...K.map((k) => k[3])), hi = Math.max(...K.map((k) => k[2]));
       for (const t of trades) if (t.st !== '跳過' && t.e >= t0) { lo = Math.min(lo, t.is, t.cs ?? t.is); hi = Math.max(hi, t.is, t.cs ?? t.is); }
-      const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
-      const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), cw = Math.max(1.5, (W - L - R) / K.length * 0.62);
-      for (const v of nice(lo, hi, 6)) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'viz-grid' }, svg); el('text', { x: W - R + 6, y: Y(v) + 4, class: 'viz-ax' }, svg).textContent = fP(v); }
-      const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 6)));
-      for (let t = Math.ceil((t0 + 8 * 3600) / 86400) * 86400 - 8 * 3600; t <= t1; t += days * 86400) el('text', { x: X(t), y: H - 8, 'text-anchor': 'middle', class: 'viz-ax' }, svg).textContent = tw(t);
-      el('line', { x1: X(V.start), x2: X(V.start), y1: T, y2: H - B, class: 'viz-start' }, svg);
-      const cg = el('g', {}, svg);
-      for (const k of K) { const x = X(k[0] + step / 2), up = k[4] >= k[1]; el('line', { x1: x, x2: x, y1: Y(k[2]), y2: Y(k[3]), class: 'viz-wick' }, cg); el('rect', { x: x - cw / 2, y: Y(Math.max(k[1], k[4])), width: cw, height: Math.max(1, Math.abs(Y(k[1]) - Y(k[4]))), class: up ? 'viz-up' : 'viz-dn' }, cg); }
-      const last = K[K.length - 1];
-      const cross = el('line', { y1: T, y2: H - B, class: 'viz-cross', visibility: 'hidden' }, svg);
-      const hit = el('rect', { x: L, y: 0, width: W - L - R, height: H, fill: 'transparent' }, svg);
-      hit.addEventListener('pointermove', (ev) => { const p = svgPt(svg, ev); const i = Math.max(0, Math.min(K.length - 1, Math.floor((p.x - L) / (W - L - R) * K.length))); const k = K[i]; const x = X(k[0] + step / 2); cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); tp.innerHTML = `<b>${twFull(k[0])}（4H 開盤）</b><div>開 <span>${fP(k[1])}</span></div><div>高 <span>${fP(k[2])}</span></div><div>低 <span>${fP(k[3])}</span></div><div>收 <span>${fP(k[4])}</span></div>`; place(tp, box, p.px, p.py + bar.offsetHeight); });
-      hit.addEventListener('pointerleave', () => { tp.hidden = true; cross.setAttribute('visibility', 'hidden'); });
-      const tg = el('g', {}, svg); let shown = 0;
+      const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+      const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - RR), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B), cw = Math.max(1.4, (W - L - RR) / K.length * 0.66);
+      for (const v of nice(lo, hi, W < 560 ? 6 : 8)) { el('line', { x1: L, x2: W - RR, y1: Y(v), y2: Y(v), class: 'viz-grid' }, svg); el('text', { x: W - RR + 8, y: Y(v) + 4, class: 'viz-ax' }, svg).textContent = fP(v); }
+      const days = Math.max(1, Math.round((t1 - t0) / 86400 / (W < 560 ? 4 : 7)));
+      for (let t = Math.ceil((t0 + 8 * 3600) / 86400) * 86400 - 8 * 3600; t <= t1; t += days * 86400) el('text', { x: X(t), y: H - 9, 'text-anchor': 'middle', class: 'viz-ax' }, svg).textContent = tw(t);
+      if (V.start > t0) { el('rect', { x: L, y: T, width: X(V.start) - L, height: H - T - B, class: 'viz-pre' }, svg); el('text', { x: X(V.start) + 6, y: T + 12, class: 'viz-ax' }, svg).textContent = '追蹤起點 12/08 →'; }
+      // 交易色塊（在 K 棒下面）
+      const zg = el('g', {}, svg), cg = el('g', {}, svg), tg = el('g', {}, svg);
+      for (const k of K) { const x = X(k[0] + step / 2), up = k[4] >= k[1], c = up ? 'viz-cu' : 'viz-cd'; el('line', { x1: x, x2: x, y1: Y(k[2]), y2: Y(k[3]), class: c + ' w' }, cg); el('rect', { x: x - cw / 2, y: Y(Math.max(k[1], k[4])), width: cw, height: Math.max(1, Math.abs(Y(k[1]) - Y(k[4]))), rx: cw > 4 ? 1 : 0, class: c }, cg); }
+      const cross = el('line', { y1: T, y2: H - B, class: 'viz-cross', visibility: 'hidden' }, svg), crossH = el('line', { x1: L, x2: W - RR, class: 'viz-cross', visibility: 'hidden' }, svg);
+      const ptag = el('g', { visibility: 'hidden' }, svg); const ptR = el('rect', { x: W - RR + 2, width: RR - 4, height: 18, rx: 4, class: 'viz-ptag' }, ptag); const ptT = el('text', { x: W - RR + 8, class: 'viz-ptagt' }, ptag);
+      const hit = el('rect', { x: L, y: 0, width: W - L - RR, height: H, fill: 'transparent' }, svg);
+      svg.appendChild(tg);
+      const lastTag = (v, cls, label) => { const y = Y(v); el('rect', { x: W - RR + 2, y: y - 9, width: RR - 4, height: 18, rx: 4, class: cls }, svg); el('text', { x: W - RR + 8, y: y + 4, class: 'viz-ptagt' }, svg).textContent = label || fP(v); };
+      lastTag(last[4], last[4] >= last[1] ? 'viz-lastu' : 'viz-lastd');
+      const showTip = (ev, html) => { const p = svgPt(svg, ev); tp.innerHTML = html; place(tp, box, p.px, p.py + bar.offsetHeight); };
+      hit.addEventListener('pointermove', (ev) => { const p = svgPt(svg, ev); const i = Math.max(0, Math.min(K.length - 1, Math.floor((p.x - L) / (W - L - RR) * K.length))); const k = K[i]; const x = X(k[0] + step / 2);
+        cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); crossH.setAttribute('y1', p.y); crossH.setAttribute('y2', p.y); crossH.setAttribute('visibility', 'visible');
+        ptag.setAttribute('visibility', 'visible'); ptR.setAttribute('y', p.y - 9); ptT.setAttribute('y', p.y + 4); ptT.textContent = fP(hi - (p.y - T) / (H - T - B) * (hi - lo));
+        const ch = (k[4] - k[1]) / k[1] * 100; showTip(ev, `<b>${twFull(k[0])}（4H）</b><div>開 <span>${fP(k[1])}</span></div><div>高 <span>${fP(k[2])}</span></div><div>低 <span>${fP(k[3])}</span></div><div>收 <span class="${ch >= 0 ? 'pos' : 'neg'}">${fP(k[4])}（${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%）</span></div>`); });
+      hit.addEventListener('pointerleave', () => { tp.hidden = true; [cross, crossH, ptag].forEach((e) => e.setAttribute('visibility', 'hidden')); });
+      let shown = 0; const zones = [];
       for (const t of trades) {
         if (t.e < t0) continue; shown++;
         const xe = X(t.e), ye = Y(t.ep), long = t.d > 0;
-        const tri = (cls) => el('path', { d: long ? `M${xe},${ye + 3}l-6,11h12z` : `M${xe},${ye - 3}l-6,-11h12z`, class: cls }, tg);
-        let text = `<b>${state.ver} ${state.coin} ${long ? '做多' : '做空'}</b><div>進場 ${twFull(t.e)} <span>${fP(t.ep)}</span></div><div>初始停損 <span>${fP(t.is)}</span></div>`;
-        if (t.st === '跳過') { tri('viz-skip'); text += `<div>${t.why || '被過濾，不做'}</div>`; }
+        let text = `<b>${state.ver}・${state.coin} ${long ? '做多' : '做空'}</b><div>進場 ${twFull(t.e)} <span>${fP(t.ep)}</span></div><div>初始停損 <span>${fP(t.is)}</span></div>`;
+        const arrow = (cls) => el('path', { d: long ? `M${xe},${ye + 4}l-6,10h12z` : `M${xe},${ye - 4}l-6,-10h12z`, class: cls }, tg);
+        if (t.st === '跳過') { const a = arrow('viz-skip'); text += `<div>${t.why || '被過濾，不做'}</div>`; a.addEventListener('pointerenter', (ev) => showTip(ev, text)); a.addEventListener('pointerleave', () => (tp.hidden = true)); continue; }
+        const open = !t.x, xx = open ? X(t1) : X(t.x), px = open ? last[4] : t.xp, res = open ? 'open' : t.r >= 0 ? 'win' : 'loss';
+        const z = el('rect', { x: xe, y: Math.min(ye, Y(px)), width: Math.max(2, xx - xe), height: Math.max(2, Math.abs(Y(px) - ye)), class: 'viz-z ' + res }, zg);
+        el('line', { x1: xe, x2: xx, y1: Y(t.is), y2: Y(t.is), class: 'viz-istop' }, zg);
+        if (open) { el('line', { x1: xe, x2: W - RR, y1: Y(t.cs), y2: Y(t.cs), class: 'viz-cstop' }, tg); lastTag(t.cs, 'viz-stoptag', fP(t.cs)); text += `<div>持倉中，目前停損 <span>${fP(t.cs)}</span></div>`; }
         else {
-          const xx = t.x ? X(t.x) : X(t1), yx = t.x ? Y(t.xp) : Y(last[4]);
-          el('line', { x1: xe, x2: xx, y1: Y(t.is), y2: Y(t.is), class: 'viz-istop' }, tg);
-          el('line', { x1: xe, x2: xx, y1: ye, y2: yx, class: t.x ? (t.r >= 0 ? 'viz-win' : 'viz-loss') : 'viz-open' }, tg);
-          tri(long ? 'viz-long' : 'viz-short');
-          if (t.x) { el('circle', { cx: xx, cy: yx, r: 4.5, class: t.r >= 0 ? 'viz-xwin' : 'viz-xloss' }, tg); el('text', { x: xx, y: long === (t.r >= 0) ? yx - 9 : yx + 17, 'text-anchor': 'middle', class: 'viz-rl' }, tg).textContent = fR(t.r); text += `<div>出場 ${twFull(t.x)} <span>${fP(t.xp)}</span></div><div>結果 <span>${fR(t.r)}</span></div>`; }
-          else { el('line', { x1: xx - 30, x2: xx, y1: Y(t.cs), y2: Y(t.cs), class: 'viz-cstop' }, tg); el('text', { x: xx - 32, y: Y(t.cs) + 4, 'text-anchor': 'end', class: 'viz-rl' }, tg).textContent = '停損 ' + fP(t.cs); text += `<div>持倉中，目前停損 <span>${fP(t.cs)}</span></div>`; }
+          el('line', { x1: xe, x2: xx, y1: ye, y2: Y(px), class: 'viz-path ' + res }, tg);
+          el('circle', { cx: xx, cy: Y(px), r: 4, class: 'viz-x ' + res }, tg);
+          const lbl = fR(t.r), w = lbl.length * 6.4 + 12, ly = long === (t.r >= 0) ? Y(px) - 22 : Y(px) + 6;
+          el('rect', { x: xx - w / 2, y: ly, width: w, height: 17, rx: 8.5, class: 'viz-rp ' + res }, tg); el('text', { x: xx, y: ly + 12.5, 'text-anchor': 'middle', class: 'viz-rpt' }, tg).textContent = lbl;
+          text += `<div>出場 ${twFull(t.x)} <span>${fP(t.xp)}</span></div><div>結果 <span class="${t.r >= 0 ? 'pos' : 'neg'}">${fR(t.r)}</span></div>`;
         }
-        const h = el('circle', { cx: xe, cy: long ? ye + 8 : ye - 8, r: 14, fill: 'transparent', class: 'viz-hit' }, tg);
-        h.addEventListener('pointerenter', (ev) => { const p = svgPt(svg, ev); tp.innerHTML = text; place(tp, box, p.px, p.py + bar.offsetHeight); });
-        h.addEventListener('pointerleave', () => (tp.hidden = true));
+        arrow(long ? 'viz-long' : 'viz-short');
+        zones.push([z, text]);
       }
-      const closed = trades.filter((t) => t.st === '已出場'), sum = closed.reduce((a, t) => a + t.r, 0);
-      note.textContent = shown ? `${state.coin}・${state.ver}：${trades.filter((t) => t.st !== '跳過').length} 筆（已結束 ${closed.length} 筆，合計 ${fR(sum)}）${trades.some((t) => t.st === '跳過') ? `，另有 ${trades.filter((t) => t.st === '跳過').length} 筆被過濾（空心灰三角）` : ''}。▲做多 ▼做空、虛線＝初始停損、圓點＝出場；點或滑過三角形看細節。灰色直虛線是追蹤起點 12/08。` : `${state.coin} 在 ${state.ver} 還沒有交易。`;
+      // 色塊在 K 棒下面好看，但滑鼠要能點到 → 在最上層放一份透明的同尺寸區塊
+      for (const [z, text] of zones) { const c = z.cloneNode(); c.setAttribute('class', 'viz-zhit'); svg.appendChild(c); c.onpointerenter = c.onpointermove = (ev) => showTip(ev, text); c.onpointerleave = () => (tp.hidden = true); }
+      const closed = trades.filter((t) => t.st === '已出場'), sum = closed.reduce((a, t) => a + t.r, 0), sk = trades.filter((t) => t.st === '跳過').length;
+      note.textContent = shown ? `${state.coin}・${state.ver}：${trades.filter((t) => t.st !== '跳過').length} 筆，已結束 ${closed.length} 筆合計 ${fR(sum)}${sk ? `，另 ${sk} 筆被過濾（灰色空心三角）` : ''}。綠／紅色塊＝賺／賠的那筆從進場到出場，藍色＝持倉中；虛線＝初始停損，橘線＝目前停損。滑過色塊看細節。` : `${state.coin} 在 ${state.ver} 還沒有交易。`;
     };
     draw(); let rz; let lastW = box.clientWidth; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (box.clientWidth !== lastW) { lastW = box.clientWidth; draw(); } }, 150); });
   })();
@@ -213,8 +240,9 @@ const openCards = [...openMap.values()].sort((a, b) => b.e.localeCompare(a.e) ||
 
 const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>趨勢領航儀表板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0d1117;--bg2:#111823;--card:#161d29;--card2:#1b2433;--ink:#e8edf4;--mute:#8b97a8;--line:#263142;--long:#34d399;--short:#f87171;--flat:#7c8796;--accent:#60a5fa;--warn:#fbbf24;
+:root{color-scheme:dark;--num:"JetBrains Mono","SFMono-Regular",Consolas,monospace;--bg:#0d1117;--bg2:#111823;--card:#161d29;--card2:#1b2433;--ink:#e8edf4;--mute:#8b97a8;--line:#263142;--long:#34d399;--short:#f87171;--flat:#7c8796;--accent:#60a5fa;--warn:#fbbf24;
 --s1:#60a5fa;--s2:#fb923c;--s3:#2dd4bf;--s4:#facc15;--s5:#f472b6;--s6:#4ade80;--s7:#a78bfa}
 *{box-sizing:border-box}html{background:var(--bg)}body{margin:0;background:radial-gradient(1200px 500px at 10% -10%,#1a2a44 0%,transparent 60%),var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:1120px;margin:0 auto;padding:28px 18px 56px}
@@ -228,7 +256,7 @@ h2 small{color:var(--mute);font-weight:400;font-size:12px}
 .ver{position:relative;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;overflow:hidden}
 .ver::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
 .ver .k{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}.ver .k b{color:var(--ink);font-size:15px}
-.ver .v{font-size:28px;font-weight:700;line-height:1.25;margin:6px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ver .v{font-family:var(--num);font-size:26px;font-weight:700;line-height:1.25;margin:6px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .ver .m{display:flex;gap:10px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.ver .m span b{color:var(--ink);font-weight:600}
 .ver .d{font-size:11.5px;color:var(--mute);margin-top:6px;line-height:1.4}
 .pos{color:var(--long)}.neg{color:var(--short)}
@@ -264,12 +292,33 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px;font-weight:6
 .viz-xwin{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-xloss{fill:var(--short);stroke:var(--card);stroke-width:2}.viz-rl{fill:var(--ink);font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px}.viz-hit{cursor:pointer}
 @media (max-width:720px){main{padding:18px 12px 40px}.two{grid-template-columns:1fr}.vers{grid-template-columns:repeat(2,1fr);gap:10px}.ver .v{font-size:24px}.dirs{gap:6px}.coin{padding:8px 2px}.chip{padding:2px 7px;font-size:11.5px}.card{padding:14px;border-radius:14px}.hero{padding:14px 12px 10px}.hero .viz{min-height:240px}h1{font-size:20px}h1 small{display:block;margin:2px 0 0}.pos-grid{grid-template-columns:repeat(2,1fr);gap:8px}.pcard{padding:10px}.pcard .h b{font-size:15px}.pcard dl{font-size:12px;gap:2px 6px}.pcard dt{font-size:11px}.ver .d{display:none}}
 details.sub-t>summary{cursor:pointer;color:var(--accent);font-size:13px;margin:8px 0}
+.viz-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.viz-pills button{font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);background:transparent;border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.viz-pills button i{width:8px;height:8px;border-radius:50%;background:var(--c)}.viz-pills button small{font-weight:500;opacity:.7;font-family:var(--num)}.viz-pills button:hover{color:var(--ink);border-color:#3a475b}
+.viz-pills button[aria-pressed=true]{color:var(--ink);border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.viz-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 6px}.viz-head .hk{font-size:13px;font-weight:700;color:var(--c);border:1px solid var(--c);border-radius:6px;padding:0 7px}
+.viz-head .hv{font-family:var(--num);font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.viz-head .hm{color:var(--mute);font-size:12.5px}
+.viz-ctx{fill:none;stroke-width:1.4;stroke-opacity:.32;stroke-linejoin:round}.viz-focus{fill:none;stroke-width:2.6;stroke-linejoin:round;filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 0%,transparent))}
+.viz-dwin{fill:var(--long);stroke:var(--card);stroke-width:2}.viz-dloss{fill:var(--short);stroke:var(--card);stroke-width:2}
+.viz-empty{fill:var(--mute);font-size:13px}.viz-pill{fill:#0b1220;font-size:11.5px;font-weight:700;font-family:var(--num)}.viz-ctxl{font-size:11px;font-weight:600;font-family:var(--num);fill-opacity:.75}
+.viz-ax{font-family:var(--num);font-size:10.5px}
+.viz-pre{fill:#000;fill-opacity:.1}
+.viz-cu{fill:var(--long);stroke:var(--long)}.viz-cd{fill:var(--short);stroke:var(--short)}.viz-cu.w,.viz-cd.w{stroke-width:1;fill:none}.viz-cu:not(.w),.viz-cd:not(.w){stroke-width:0;fill-opacity:.88}.viz-cu.w,.viz-cd.w{stroke-opacity:.8}
+.viz-ptag{fill:#2b3648}.viz-ptagt{fill:#fff;font-size:10.5px;font-weight:600;font-family:var(--num)}.viz-lastu{fill:var(--long)}.viz-lastd{fill:var(--short)}.viz-stoptag{fill:var(--warn)}
+.viz-lastu+text,.viz-lastd+text,.viz-stoptag+text{fill:#0b1220}
+.viz-z{stroke-width:1}.viz-z.win{fill:var(--long);fill-opacity:.13;stroke:var(--long);stroke-opacity:.35}.viz-z.loss{fill:var(--short);fill-opacity:.13;stroke:var(--short);stroke-opacity:.35}.viz-z.open{fill:var(--accent);fill-opacity:.12;stroke:var(--accent);stroke-opacity:.35}
+.viz-zhit{fill:transparent;stroke:none;cursor:pointer}.viz-istop{stroke:var(--short);stroke-opacity:.55;stroke-width:1.2;stroke-dasharray:4 4}
+.viz-path{stroke-width:1.5;stroke-dasharray:2 3}.viz-path.win{stroke:var(--long)}.viz-path.loss{stroke:var(--short)}
+.viz-x{stroke:var(--card);stroke-width:2}.viz-x.win{fill:var(--long)}.viz-x.loss{fill:var(--short)}
+.viz-rp.win{fill:var(--long)}.viz-rp.loss{fill:var(--short)}.viz-rpt{fill:#0b1220;font-size:10.5px;font-weight:700;font-family:var(--num)}
+.viz-seg.vsel{margin-left:auto}.viz-tip div.on{font-weight:700}.viz-tip b{display:block;margin-bottom:3px;font-family:var(--num);font-size:12px;color:var(--mute)}
+.viz-cross{stroke:#5b6a80;stroke-width:1;stroke-dasharray:3 3}
+@media (max-width:720px){.viz-seg.vsel{margin-left:0}.viz-head .hv{font-size:24px}}
 </style></head><body><main>
 <header class="top"><div><h1>趨勢領航<small>實盤追蹤・BingX 永續 4H・2026-12-08 起</small></h1></div><div class="upd">更新 ${esc(latest?.runAt || '—')}</div></header>
 ${alarm ? `<div class="card alarm"><b>累計已虧到 ${total.toFixed(1)}R，達到 −15R 停下檢查門檻：先暫停照策略下單，等月度檢討。</b></div>` : ''}
 ${latest?.errors?.length ? `<div class="card alarm">上次執行有錯誤：${esc(latest.errors.join('；'))}</div>` : ''}
 <div class="vers">${VCARDS.map(([k, desc, S], i) => `<div class="ver" style="--c:var(--s${i + 1})"><div class="k"><b>${k}</b><span>${S.n} 筆已結束</span></div><div class="v ${S.n ? (S.total >= 0 ? 'pos' : 'neg') : ''}">${fmtR(S.total)}</div><div class="m"><span>勝率 <b>${S.win == null ? '—' : Math.round(S.win * 100) + '%'}</b></span><span>平均 <b>${fmtR(S.avg)}</b></span><span>持倉 <b>${S.open}</b></span></div><div class="d">${esc(desc)}</div></div>`).join('')}</div>
-<section class="card hero"><h2>各版本累計 R <small>已結束交易・依出場時間・點圖例可隱藏</small></h2><div class="viz" id="viz-cum"></div><p class="note">每一版都從 2026-12-08 起算，R 已扣手續費、資金費、滑價；被過濾掉的訊號不算。樣本還很少，線的高低現在主要反映運氣。</p></section>
+<section class="card hero"><h2>各版本累計 R <small>點版本切換主角，其他版本是淡線</small></h2><div class="viz" id="viz-cum"></div><p class="note">每一版都從 2026-12-08 起算，R 已扣手續費、資金費、滑價；被過濾掉的訊號不算。樣本還很少，線的高低現在主要反映運氣。</p></section>
 <section class="card"><h2>持倉中 <small>${openCards.length} 張單・標籤是持有這張單的版本</small></h2>${openCards.length ? `<div class="pos-grid">${openCards.map((o) => `<div class="pcard" style="--c:${o.d === '多' ? 'var(--long)' : 'var(--short)'}"><div class="h"><b>${esc(o.c)}</b><span class="side ${o.d === '多' ? 'long' : 'short'}">${o.d === '多' ? '做多' : '做空'}</span></div><dl><dt>進場</dt><dd>${esc(o.ep)}</dd><dt>初始停損</dt><dd>${esc(o.is)}</dd><dt>目前停損</dt><dd>${esc(o.cs || '—')}</dd><dt>進場時間</dt><dd>${esc(o.e)}</dd></dl><div class="tags">${o.vers.map((v) => `<span class="tag" style="--t:var(--s${VKEYS.indexOf(v) + 1})">${v}</span>`).join('')}</div></div>`).join('')}</div>` : '<div class="empty">目前沒有持倉。</div>'}</section>
 <div class="two row">
 <section class="card"><h2>今日方向 <small>v1 台灣 20:00 檢查進場</small></h2><div class="dirs">${COINS.map((c) => `<div class="coin"><b>${c}</b>${chip(today[c])}</div>`).join('')}</div></section>
