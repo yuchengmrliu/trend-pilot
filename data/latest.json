@@ -1,11 +1,11 @@
 {
-  "runAt": "2026-12-24 08:25",
+  "runAt": "2026-12-24 14:20",
   "directions": {
-    "BTC": "觀望",
-    "ETH": "觀望",
-    "SOL": "觀望",
-    "XRP": "觀望",
-    "BNB": "觀望"
+    "BTC": "只做空",
+    "ETH": "只做空",
+    "SOL": "只做空",
+    "XRP": "只做空",
+    "BNB": "只做空"
   },
   "trades": [
     {
@@ -1061,7 +1061,7 @@
       "dir": -1,
       "entry": 1540.82,
       "initStop": 1594.7549204235547,
-      "stop": 1591.2564498004263,
+      "stop": 1588.517129885453,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -1343,7 +1343,7 @@
       "dir": -1,
       "entry": 1540.82,
       "initStop": 1594.7549204235547,
-      "stop": 1591.2564498004263,
+      "stop": 1588.517129885453,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -1645,7 +1645,7 @@
       "dir": -1,
       "entry": 1540.82,
       "initStop": 1594.7549204235547,
-      "stop": 1591.2564498004263,
+      "stop": 1588.517129885453,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -1957,7 +1957,7 @@
       "dir": -1,
       "entry": 1540.82,
       "initStop": 1594.7549204235547,
-      "stop": 1591.2564498004263,
+      "stop": 1588.517129885453,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -2194,7 +2194,7 @@
         "exitTime": null,
         "exitPrice": null,
         "r": null,
-        "fundingR": -0.0732109985749371,
+        "fundingR": -0.07410571352575472,
         "slipR": 0.007483905634543894,
         "rFeeOnly": null
       }
@@ -2226,7 +2226,7 @@
         "exitTime": null,
         "exitPrice": null,
         "r": null,
-        "fundingR": -0.14897334230489817,
+        "fundingR": -0.15069066102226789,
         "slipR": 0.014526661380519217,
         "rFeeOnly": null
       }
