@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-25 20:25",
+  "runAt": "2026-12-26 02:51",
   "directions": {
     "BTC": "觀望",
     "ETH": "觀望",
@@ -64,7 +64,7 @@
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.00490568769452228,
+      "fundingR": -0.0066949348006640355,
       "slipR": 0.0034958078003604876,
       "rFeeOnly": null
     },
@@ -124,7 +124,7 @@
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.002526915071742523,
+      "fundingR": -0.003996587304073906,
       "slipR": 0.003174087800797038,
       "rFeeOnly": null
     },
@@ -184,7 +184,7 @@
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.003818228257492915,
+      "fundingR": -0.005434802390399742,
       "slipR": 0.0032063158396614206,
       "rFeeOnly": null
     },
@@ -225,13 +225,13 @@
       "entry": 0.7887,
       "initStop": 0.8320469615265077,
       "stop": 0.8320469615265077,
-      "status": "持倉中",
-      "exitTime": null,
-      "exitPrice": null,
-      "r": null,
+      "status": "已出場",
+      "exitTime": 1798214400,
+      "exitPrice": 0.8320469615265077,
+      "r": -1.025781126090691,
       "fundingR": -0.005650453719811924,
-      "slipR": 0.0036390093894710027,
-      "rFeeOnly": null
+      "slipR": 0.013236532863148512,
+      "rFeeOnly": -1.0181950469473544
     },
     {
       "coin": "BNB",
@@ -304,7 +304,7 @@
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.005854975767146017,
+      "fundingR": -0.008277628322049247,
       "slipR": 0.0042662255961776,
       "rFeeOnly": null
     }
@@ -2309,11 +2309,11 @@
     "preOpen": []
   },
   "stats": {
-    "closed": 15,
-    "totalR": -5.2,
-    "avgR": -0.347,
-    "winRate": 0.333,
-    "open": 5
+    "closed": 16,
+    "totalR": -6.23,
+    "avgR": -0.389,
+    "winRate": 0.313,
+    "open": 4
   },
   "statsV2": {
     "closed": 22,
