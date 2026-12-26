@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-26 03:28",
+  "runAt": "2026-12-26 08:25",
   "directions": {
     "BTC": "觀望",
     "ETH": "觀望",
@@ -64,7 +64,7 @@
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.0066949348006640355,
+      "fundingR": -0.007976538143603827,
       "slipR": 0.0034958078003604876,
       "rFeeOnly": null
     },
@@ -124,7 +124,7 @@
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.003996587304073906,
+      "fundingR": -0.004835089727583051,
       "slipR": 0.003174087800797038,
       "rFeeOnly": null
     },
@@ -179,12 +179,12 @@
       "dir": -1,
       "entry": 60.464,
       "initStop": 64.23555608016363,
-      "stop": 63.663865465778834,
+      "stop": 63.57020387329304,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.005434802390399742,
+      "fundingR": -0.006440055426392118,
       "slipR": 0.0032063158396614206,
       "rFeeOnly": null
     },
@@ -299,12 +299,12 @@
       "dir": -1,
       "entry": 462.97,
       "initStop": 484.6739624165589,
-      "stop": 479.71516413832666,
+      "stop": 479.22108139719774,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
       "r": null,
-      "fundingR": -0.008277628322049247,
+      "fundingR": -0.010432672599324393,
       "slipR": 0.0042662255961776,
       "rFeeOnly": null
     }
@@ -386,6 +386,21 @@
       "rFeeOnly": -1.0316129587725789
     },
     {
+      "coin": "BTC",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 49882.5,
+      "initStop": 51370.94018357293,
+      "stop": 51370.94018357293,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00670265430220507,
+      "rFeeOnly": null
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796688000,
       "dir": -1,
@@ -444,6 +459,21 @@
       "fundingR": -0.002914394635721126,
       "slipR": 0.020532568363232265,
       "rFeeOnly": -1.0286179548046162
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 1588.39,
+      "initStop": 1639.975844161002,
+      "stop": 1639.975844161002,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006158239826579396,
+      "rFeeOnly": null
     },
     {
       "coin": "SOL",
@@ -521,6 +551,21 @@
       "rFeeOnly": -1.028517279953645
     },
     {
+      "coin": "SOL",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 61.342,
+      "initStop": 63.24460193664652,
+      "stop": 63.24460193664652,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006448222176008076,
+      "rFeeOnly": null
+    },
+    {
       "coin": "XRP",
       "entryTime": 1797033600,
       "dir": -1,
@@ -564,6 +609,21 @@
       "fundingR": -0.0033992813235706005,
       "slipR": 0.023851977815911866,
       "rFeeOnly": -1.0333599683084433
+    },
+    {
+      "coin": "XRP",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 0.8185,
+      "initStop": 0.8427830370465272,
+      "stop": 0.8427830370465272,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006741331394682819,
+      "rFeeOnly": null
     },
     {
       "coin": "BNB",
@@ -639,6 +699,21 @@
       "fundingR": -0.003956888116068231,
       "slipR": 0.027848170829660544,
       "rFeeOnly": -1.0390688154709455
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 467.73,
+      "initStop": 478.63054069859885,
+      "stop": 478.63054069859885,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00858177613263024,
+      "rFeeOnly": null
     }
   ],
   "tradesV3": [
@@ -733,6 +808,24 @@
       "take": true
     },
     {
+      "coin": "BTC",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 49882.5,
+      "initStop": 51370.94018357293,
+      "stop": 51370.94018357293,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00670265430220507,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": true
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796688000,
       "dir": -1,
@@ -803,6 +896,24 @@
       "lights": "0/1/0/1/1",
       "aligned": 2,
       "take": false
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 1588.39,
+      "initStop": 1639.975844161002,
+      "stop": 1639.975844161002,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006158239826579396,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": true
     },
     {
       "coin": "SOL",
@@ -895,6 +1006,24 @@
       "take": true
     },
     {
+      "coin": "SOL",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 61.342,
+      "initStop": 63.24460193664652,
+      "stop": 63.24460193664652,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006448222176008076,
+      "rFeeOnly": null,
+      "lights": "0/1/0/0/0",
+      "aligned": 4,
+      "take": true
+    },
+    {
       "coin": "XRP",
       "entryTime": 1797033600,
       "dir": -1,
@@ -945,6 +1074,24 @@
       "slipR": 0.023851977815911866,
       "rFeeOnly": -1.0333599683084433,
       "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": true
+    },
+    {
+      "coin": "XRP",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 0.8185,
+      "initStop": 0.8427830370465272,
+      "stop": 0.8427830370465272,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006741331394682819,
+      "rFeeOnly": null,
+      "lights": "0/1/1/0/0",
       "aligned": 3,
       "take": true
     },
@@ -1037,6 +1184,24 @@
       "lights": "0/0/0/0/1",
       "aligned": 4,
       "take": true
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 467.73,
+      "initStop": 478.63054069859885,
+      "stop": 478.63054069859885,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00858177613263024,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": true
     }
   ],
   "tradesV3b": [
@@ -1095,6 +1260,24 @@
       "take": true
     },
     {
+      "coin": "BTC",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 49882.5,
+      "initStop": 51370.94018357293,
+      "stop": 51370.94018357293,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00670265430220507,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": true
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796688000,
       "dir": -1,
@@ -1149,6 +1332,24 @@
       "take": false
     },
     {
+      "coin": "ETH",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 1588.39,
+      "initStop": 1639.975844161002,
+      "stop": 1639.975844161002,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006158239826579396,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": true
+    },
+    {
       "coin": "SOL",
       "entryTime": 1796947200,
       "dir": -1,
@@ -1199,6 +1400,24 @@
       "slipR": 0.020462095967551525,
       "rFeeOnly": -1.028517279953645,
       "lights": "0/0/0/1/0",
+      "aligned": 4,
+      "take": true
+    },
+    {
+      "coin": "SOL",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 61.342,
+      "initStop": 63.24460193664652,
+      "stop": 63.24460193664652,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006448222176008076,
+      "rFeeOnly": null,
+      "lights": "0/1/0/0/0",
       "aligned": 4,
       "take": true
     },
@@ -1257,6 +1476,24 @@
       "take": true
     },
     {
+      "coin": "XRP",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 0.8185,
+      "initStop": 0.8427830370465272,
+      "stop": 0.8427830370465272,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006741331394682819,
+      "rFeeOnly": null,
+      "lights": "0/1/1/0/0",
+      "aligned": 3,
+      "take": true
+    },
+    {
       "coin": "BNB",
       "entryTime": 1797206400,
       "dir": -1,
@@ -1308,6 +1545,24 @@
       "rFeeOnly": -1.0390688154709455,
       "lights": "0/0/0/0/1",
       "aligned": 4,
+      "take": true
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 467.73,
+      "initStop": 478.63054069859885,
+      "stop": 478.63054069859885,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00858177613263024,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
       "take": true
     }
   ],
@@ -1373,6 +1628,26 @@
       "volSkip": true
     },
     {
+      "coin": "BTC",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 49882.5,
+      "initStop": 51370.94018357293,
+      "stop": 51370.94018357293,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00670265430220507,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 86,
+      "volSkip": true
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796688000,
       "dir": -1,
@@ -1431,6 +1706,26 @@
       "take": false,
       "vol": 84,
       "volSkip": false
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 1588.39,
+      "initStop": 1639.975844161002,
+      "stop": 1639.975844161002,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006158239826579396,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 77,
+      "volSkip": true
     },
     {
       "coin": "SOL",
@@ -1493,6 +1788,26 @@
       "volSkip": true
     },
     {
+      "coin": "SOL",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 61.342,
+      "initStop": 63.24460193664652,
+      "stop": 63.24460193664652,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006448222176008076,
+      "rFeeOnly": null,
+      "lights": "0/1/0/0/0",
+      "aligned": 4,
+      "take": true,
+      "vol": 65,
+      "volSkip": false
+    },
+    {
       "coin": "XRP",
       "entryTime": 1797033600,
       "dir": -1,
@@ -1553,6 +1868,26 @@
       "volSkip": false
     },
     {
+      "coin": "XRP",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 0.8185,
+      "initStop": 0.8427830370465272,
+      "stop": 0.8427830370465272,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006741331394682819,
+      "rFeeOnly": null,
+      "lights": "0/1/1/0/0",
+      "aligned": 3,
+      "take": true,
+      "vol": 64,
+      "volSkip": false
+    },
+    {
       "coin": "BNB",
       "entryTime": 1797206400,
       "dir": -1,
@@ -1610,6 +1945,26 @@
       "aligned": 4,
       "take": false,
       "vol": 80,
+      "volSkip": true
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 467.73,
+      "initStop": 478.63054069859885,
+      "stop": 478.63054069859885,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00858177613263024,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 75,
       "volSkip": true
     }
   ],
@@ -1675,6 +2030,26 @@
       "volSkip": true
     },
     {
+      "coin": "BTC",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 49882.5,
+      "initStop": 51370.94018357293,
+      "stop": 51370.94018357293,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00670265430220507,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 86,
+      "volSkip": true
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796688000,
       "dir": -1,
@@ -1732,6 +2107,26 @@
       "aligned": 2,
       "take": false,
       "vol": 84,
+      "volSkip": true
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 1588.39,
+      "initStop": 1639.975844161002,
+      "stop": 1639.975844161002,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006158239826579396,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 77,
       "volSkip": true
     },
     {
@@ -1795,6 +2190,26 @@
       "volSkip": true
     },
     {
+      "coin": "SOL",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 61.342,
+      "initStop": 63.24460193664652,
+      "stop": 63.24460193664652,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006448222176008076,
+      "rFeeOnly": null,
+      "lights": "0/1/0/0/0",
+      "aligned": 4,
+      "take": false,
+      "vol": 65,
+      "volSkip": true
+    },
+    {
       "coin": "XRP",
       "entryTime": 1797033600,
       "dir": -1,
@@ -1855,6 +2270,26 @@
       "volSkip": true
     },
     {
+      "coin": "XRP",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 0.8185,
+      "initStop": 0.8427830370465272,
+      "stop": 0.8427830370465272,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006741331394682819,
+      "rFeeOnly": null,
+      "lights": "0/1/1/0/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 64,
+      "volSkip": true
+    },
+    {
       "coin": "BNB",
       "entryTime": 1797206400,
       "dir": -1,
@@ -1912,6 +2347,26 @@
       "aligned": 4,
       "take": false,
       "vol": 80,
+      "volSkip": true
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 467.73,
+      "initStop": 478.63054069859885,
+      "stop": 478.63054069859885,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00858177613263024,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 75,
       "volSkip": true
     }
   ],
@@ -1983,6 +2438,28 @@
       "weekSkip": false
     },
     {
+      "coin": "BTC",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 49882.5,
+      "initStop": 51370.94018357293,
+      "stop": 51370.94018357293,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00670265430220507,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 86,
+      "week": "紅",
+      "volSkip": true,
+      "weekSkip": false
+    },
+    {
       "coin": "ETH",
       "entryTime": 1796688000,
       "dir": -1,
@@ -2044,6 +2521,28 @@
       "aligned": 2,
       "take": false,
       "vol": 84,
+      "week": "綠",
+      "volSkip": true,
+      "weekSkip": false
+    },
+    {
+      "coin": "ETH",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 1588.39,
+      "initStop": 1639.975844161002,
+      "stop": 1639.975844161002,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006158239826579396,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 77,
       "week": "綠",
       "volSkip": true,
       "weekSkip": false
@@ -2115,6 +2614,28 @@
       "weekSkip": false
     },
     {
+      "coin": "SOL",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 61.342,
+      "initStop": 63.24460193664652,
+      "stop": 63.24460193664652,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006448222176008076,
+      "rFeeOnly": null,
+      "lights": "0/1/0/0/0",
+      "aligned": 4,
+      "take": false,
+      "vol": 65,
+      "week": "綠",
+      "volSkip": true,
+      "weekSkip": false
+    },
+    {
       "coin": "XRP",
       "entryTime": 1797033600,
       "dir": -1,
@@ -2176,6 +2697,28 @@
       "aligned": 3,
       "take": false,
       "vol": 65,
+      "week": "紅",
+      "volSkip": true,
+      "weekSkip": false
+    },
+    {
+      "coin": "XRP",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 0.8185,
+      "initStop": 0.8427830370465272,
+      "stop": 0.8427830370465272,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.006741331394682819,
+      "rFeeOnly": null,
+      "lights": "0/1/1/0/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 64,
       "week": "紅",
       "volSkip": true,
       "weekSkip": false
@@ -2245,6 +2788,28 @@
       "week": "綠",
       "volSkip": true,
       "weekSkip": false
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1798243200,
+      "dir": -1,
+      "entry": 467.73,
+      "initStop": 478.63054069859885,
+      "stop": 478.63054069859885,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.00858177613263024,
+      "rFeeOnly": null,
+      "lights": "0/1/0/1/0",
+      "aligned": 3,
+      "take": false,
+      "vol": 75,
+      "week": "綠",
+      "volSkip": true,
+      "weekSkip": false
     }
   ],
   "lightsNow": {
@@ -2256,7 +2821,7 @@
   },
   "errors": [],
   "gold": {
-    "direction": "觀望",
+    "direction": "週末休市",
     "trades": [
       {
         "coin": "黃金",
@@ -2320,14 +2885,14 @@
     "totalR": -12.79,
     "avgR": -0.581,
     "winRate": 0.227,
-    "open": 0
+    "open": 5
   },
   "statsV3": {
     "closed": 17,
     "totalR": -9.25,
     "avgR": -0.544,
     "winRate": 0.294,
-    "open": 0,
+    "open": 5,
     "skipped": 5
   },
   "statsV3c": {
@@ -2335,8 +2900,8 @@
     "totalR": -2.11,
     "avgR": -1.055,
     "winRate": 0,
-    "open": 0,
-    "skipped": 13
+    "open": 2,
+    "skipped": 16
   },
   "statsV4": {
     "closed": 1,
@@ -2344,7 +2909,7 @@
     "avgR": -1.06,
     "winRate": 0,
     "open": 0,
-    "skipped": 14
+    "skipped": 19
   },
   "statsV5": {
     "closed": 0,
@@ -2352,14 +2917,14 @@
     "avgR": null,
     "winRate": null,
     "open": 0,
-    "skipped": 15
+    "skipped": 20
   },
   "statsV3b": {
     "closed": 11,
     "totalR": -6.7,
     "avgR": -0.609,
     "winRate": 0.091,
-    "open": 0,
+    "open": 5,
     "skipped": 4
   },
   "statsGold": {
