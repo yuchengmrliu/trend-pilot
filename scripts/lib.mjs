@@ -108,8 +108,8 @@ export function simulate(B, startSec = 0) {
       r: ex ? (ex.px - ent) * d / risk - fee : null,
     });
   }
-  const last = info[info.length - 1];
-  return { trades, today: last ? last.dir : 0, todayDetail: last };
+  // 今天（UTC）的方向：用「現在」的日期算，不能拿最後一根已收完 4H 的日期（台灣 08:00～12:00 那根還是前一天的）
+  return { trades, today: dayDirectionFn(B)(Math.floor(Date.now() / 86400e3)) };
 }
 
 // ── v2（候選版，2026-12-08 起與 v1 並行觀察）──────────────────────────────────
