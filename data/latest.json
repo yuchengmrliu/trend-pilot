@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-31 16:38",
+  "runAt": "2026-12-31 20:25",
   "directions": {
     "BTC": "觀望",
     "ETH": "觀望",
@@ -202,6 +202,21 @@
       "fundingR": -0.022050432509117507,
       "slipR": 0.011327827557711606,
       "rFeeOnly": -0.22747581699157826
+    },
+    {
+      "coin": "SOL",
+      "entryTime": 1798718400,
+      "dir": -1,
+      "entry": 61.386,
+      "initStop": 64.72132349462679,
+      "stop": 64.72132349462679,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.0036809622873998893,
+      "rFeeOnly": null
     },
     {
       "coin": "XRP",
@@ -2879,7 +2894,7 @@
         "exitTime": null,
         "exitPrice": null,
         "r": null,
-        "fundingR": -0.08410773582590184,
+        "fundingR": -0.08125907451096166,
         "slipR": 0.01149765774584218,
         "rFeeOnly": null
       }
@@ -2926,7 +2941,7 @@
         "exitTime": null,
         "exitPrice": null,
         "r": null,
-        "fundingR": -0.18653193822488237,
+        "fundingR": -0.1803943107454787,
         "slipR": 0.024863247369251648,
         "rFeeOnly": null
       }
@@ -2938,7 +2953,7 @@
     "totalR": -8.82,
     "avgR": -0.42,
     "winRate": 0.238,
-    "open": 1
+    "open": 2
   },
   "statsV2": {
     "closed": 26,
