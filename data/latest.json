@@ -1,5 +1,5 @@
 {
-  "runAt": "2027-01-01 16:55",
+  "runAt": "2027-01-01 20:25",
   "directions": {
     "BTC": "只做空",
     "ETH": "只做空",
@@ -67,6 +67,21 @@
       "fundingR": -0.022862512964311108,
       "slipR": 0.012542821259306825,
       "rFeeOnly": -0.6324669550920367
+    },
+    {
+      "coin": "BTC",
+      "entryTime": 1798804800,
+      "dir": -1,
+      "entry": 49445.4,
+      "initStop": 51778.56198991586,
+      "stop": 51778.56198991586,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.0042384883873222284,
+      "rFeeOnly": null
     },
     {
       "coin": "ETH",
@@ -144,6 +159,21 @@
       "rFeeOnly": -0.9240081149287187
     },
     {
+      "coin": "ETH",
+      "entryTime": 1798804800,
+      "dir": -1,
+      "entry": 1613.38,
+      "initStop": 1697.9382164561819,
+      "stop": 1697.9382164561819,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.0038160218311512214,
+      "rFeeOnly": null
+    },
+    {
       "coin": "SOL",
       "entryTime": 1796731200,
       "dir": -1,
@@ -209,7 +239,7 @@
       "dir": -1,
       "entry": 61.386,
       "initStop": 64.72132349462679,
-      "stop": 62.892247131571786,
+      "stop": 62.852229479316655,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -269,7 +299,7 @@
       "dir": -1,
       "entry": 0.8038,
       "initStop": 0.8496299798769826,
-      "stop": 0.7741029060347043,
+      "stop": 0.7737026984607969,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -352,6 +382,21 @@
       "fundingR": -0.028308728710810888,
       "slipR": 0.015080454006064826,
       "rFeeOnly": -0.31865996686733594
+    },
+    {
+      "coin": "BNB",
+      "entryTime": 1798804800,
+      "dir": -1,
+      "entry": 463.11,
+      "initStop": 480.2835680325727,
+      "stop": 480.2835680325727,
+      "status": "持倉中",
+      "exitTime": null,
+      "exitPrice": null,
+      "r": null,
+      "fundingR": 0,
+      "slipR": 0.005393288093908388,
+      "rFeeOnly": null
     }
   ],
   "tradesV2": [
@@ -706,7 +751,7 @@
       "dir": -1,
       "entry": 0.8185,
       "initStop": 0.8427830370465272,
-      "stop": 0.7741029060347043,
+      "stop": 0.7737026984607969,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -1242,7 +1287,7 @@
       "dir": -1,
       "entry": 0.8185,
       "initStop": 0.8427830370465272,
-      "stop": 0.7741029060347043,
+      "stop": 0.7737026984607969,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -1712,7 +1757,7 @@
       "dir": -1,
       "entry": 0.8185,
       "initStop": 0.8427830370465272,
-      "stop": 0.7856705413796059,
+      "stop": 0.7851369312810625,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -2182,7 +2227,7 @@
       "dir": -1,
       "entry": 0.8185,
       "initStop": 0.8427830370465272,
-      "stop": 0.7856705413796059,
+      "stop": 0.7851369312810625,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -2664,7 +2709,7 @@
       "dir": -1,
       "entry": 0.8185,
       "initStop": 0.8427830370465272,
-      "stop": 0.7856705413796059,
+      "stop": 0.7851369312810625,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -3182,7 +3227,7 @@
       "dir": -1,
       "entry": 0.8185,
       "initStop": 0.8427830370465272,
-      "stop": 0.7856705413796059,
+      "stop": 0.7851369312810625,
       "status": "持倉中",
       "exitTime": null,
       "exitPrice": null,
@@ -3405,7 +3450,7 @@
     "totalR": -8.82,
     "avgR": -0.42,
     "winRate": 0.238,
-    "open": 2
+    "open": 5
   },
   "statsV2": {
     "closed": 26,
